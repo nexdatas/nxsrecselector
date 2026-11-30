@@ -11,8 +11,8 @@ jobs:
   flake8_tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v2
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.x'
       - name: Install flake8
@@ -29,8 +29,8 @@ jobs:
         os: [debian13, debian12, ubuntu26.10py, ubuntu26.04, ubuntu24.04]
         test: [extrasettings, extraserver, basicserver, basicsettings, basic]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v2
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
       - name: Update bash files
         run: |
           chmod +x .ci/run.sh
@@ -110,8 +110,8 @@ jobs:
         os: [debian13, ubuntu26.04]
         test: [extrasettings, extraserver, basicserver, basicsettings, basic]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v2
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
       - name: Update bash files
         run: |
           chmod +x .ci/run_pixi.sh
