@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.16.0 documentation</title>
+    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.16.1 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=6d71c67f"></script>
+    <script src="../../_static/documentation_options.js?v=c9094266"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.0/index.html">v4.16.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.15.0/index.html">v4.15.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.14.0/index.html">v4.14.0</a></li>
@@ -574,6 +575,34 @@
             <span class="k">return</span> <span class="p">[]</span>
         <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">moveables</span><span class="p">())</span>
 
+    <span class="k">def</span> <span class="nf">__componentSources</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cmps</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides datasources of all components with one selector call</span>
+
+<span class="sd">        :param cmps: component names</span>
+<span class="sd">        :type cmps: :obj:`list` &lt;:obj:`str`&gt;</span>
+<span class="sd">        :returns: datasource descriptions by component name or None</span>
+<span class="sd">                  if they cannot be fetched at once, e.g. for a wrongly</span>
+<span class="sd">                  defined component or an older selector</span>
+<span class="sd">        :rtype: :obj:`dict` &lt;:obj:`str`, :obj:`list` &lt;:obj:`dict`&gt;&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">cmps</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{}</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">cpdss</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">command</span><span class="p">(</span><span class="s2">&quot;componentSources&quot;</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">cmps</span><span class="p">)))</span>
+            <span class="n">sources</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">((</span><span class="n">cp</span><span class="p">,</span> <span class="p">[])</span> <span class="k">for</span> <span class="n">cp</span> <span class="ow">in</span> <span class="n">cmps</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">cpdss</span><span class="p">:</span>
+                <span class="n">cp</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;cpname&quot;</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">cp</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="kc">None</span>
+                <span class="n">sources</span><span class="p">[</span><span class="n">cp</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ds</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">sources</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                <span class="s2">&quot;searchDataSources:  datasources of all components &quot;</span>
+                <span class="s2">&quot;cannot be fetched at once: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
 <div class="viewcode-block" id="WriterConfiguration.searchDataSources">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.WriterConfiguration.WriterConfiguration.searchDataSources">[docs]</a>
     <span class="k">def</span> <span class="nf">searchDataSources</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nexuscomponents</span><span class="p">,</span> <span class="n">cfm</span><span class="p">,</span> <span class="n">dyncp</span><span class="p">,</span> <span class="n">userkeys</span><span class="p">):</span>
@@ -616,12 +645,16 @@
         <span class="n">nds</span> <span class="o">=</span> <span class="n">nds</span> <span class="k">if</span> <span class="n">nds</span> <span class="k">else</span> <span class="p">[]</span>
         <span class="n">datasources</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">nds</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">deviceAliases</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span>
         <span class="n">hascpsrcs</span> <span class="o">=</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">selector</span><span class="p">,</span> <span class="s1">&#39;componentSources&#39;</span><span class="p">)</span>
+        <span class="n">cpsources</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__componentSources</span><span class="p">(</span><span class="n">cmps</span><span class="p">)</span> <span class="k">if</span> <span class="n">hascpsrcs</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">cp</span> <span class="ow">in</span> <span class="n">cmps</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">&#39;searchDataSources:  component item: </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="n">cp</span><span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">hascpsrcs</span><span class="p">:</span>
-                    <span class="n">cpdss</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">command</span><span class="p">(</span><span class="s2">&quot;componentSources&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">cp</span><span class="p">]))</span>
+                    <span class="k">if</span> <span class="n">cpsources</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">cpdss</span> <span class="o">=</span> <span class="n">cpsources</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cp</span><span class="p">,</span> <span class="p">[])</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">cpdss</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">command</span><span class="p">(</span><span class="s2">&quot;componentSources&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">cp</span><span class="p">]))</span>
                     <span class="n">adss</span> <span class="o">=</span> <span class="p">[</span><span class="n">ds</span><span class="p">[</span><span class="s2">&quot;dsname&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">cpdss</span>
                             <span class="k">if</span> <span class="s1">&#39;parentobj&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ds</span> <span class="ow">or</span>
                             <span class="n">ds</span><span class="p">[</span><span class="s1">&#39;parentobj&#39;</span><span class="p">]</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;field&#39;</span><span class="p">,</span> <span class="s1">&#39;map&#39;</span><span class="p">,</span> <span class="s1">&#39;vds&#39;</span><span class="p">]]</span>

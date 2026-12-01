@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.16.0 documentation</title>
+    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.16.1 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=6d71c67f"></script>
+    <script src="../../_static/documentation_options.js?v=c9094266"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.0/index.html">v4.16.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.15.0/index.html">v4.15.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.14.0/index.html">v4.14.0</a></li>
@@ -458,6 +459,9 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">dsources</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__initdsources</span> \
             <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s1">&#39;INIT&#39;</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">__stepdsources</span>
+        <span class="c1"># the datasources of the configuration server are fetched at once</span>
+        <span class="n">dsxmls</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__dataSourceXMLs</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">ds</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">dsources</span> <span class="k">if</span> <span class="n">ds</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">created</span> <span class="ow">and</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">avds</span><span class="p">])</span>
         <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">dsources</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">ds</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">created</span><span class="p">:</span>
                 <span class="n">path</span><span class="p">,</span> <span class="n">field</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__getPathField</span><span class="p">(</span>
@@ -474,9 +478,12 @@
 
                 <span class="n">shape</span><span class="p">,</span> <span class="n">nxtype</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__defaulttype</span>
                 <span class="k">if</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">avds</span><span class="p">:</span>
-                    <span class="n">dsource</span> <span class="o">=</span> <span class="n">TangoUtils</span><span class="o">.</span><span class="n">command</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">__nexusconfig_device</span><span class="p">,</span> <span class="s2">&quot;dataSources&quot;</span><span class="p">,</span>
-                        <span class="p">[</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">ds</span><span class="p">)])</span>
+                    <span class="k">if</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">dsxmls</span><span class="p">:</span>
+                        <span class="n">dsource</span> <span class="o">=</span> <span class="p">[</span><span class="n">dsxmls</span><span class="p">[</span><span class="n">ds</span><span class="p">]]</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">dsource</span> <span class="o">=</span> <span class="n">TangoUtils</span><span class="o">.</span><span class="n">command</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">__nexusconfig_device</span><span class="p">,</span> <span class="s2">&quot;dataSources&quot;</span><span class="p">,</span>
+                            <span class="p">[</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">ds</span><span class="p">)])</span>
                     <span class="n">root</span> <span class="o">=</span> <span class="n">et</span><span class="o">.</span><span class="n">fromstring</span><span class="p">(</span>
                         <span class="nb">bytes</span><span class="p">(</span><span class="n">dsource</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;UTF-8&quot;</span><span class="p">),</span>
                         <span class="n">parser</span><span class="o">=</span><span class="n">XMLParser</span><span class="p">(</span><span class="n">collect_ids</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
@@ -507,6 +514,28 @@
                                        <span class="n">ds</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">link</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">__createLink</span><span class="p">(</span><span class="n">nxdata</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">field</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">__dataSourceXMLs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">names</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides XML of datasources from the configuration server</span>
+
+<span class="sd">        :param names: datasource names</span>
+<span class="sd">        :type names: :obj:`list` &lt;:obj:`str`&gt;</span>
+<span class="sd">        :returns: XML strings by datasource names, empty if they cannot</span>
+<span class="sd">                  be fetched at once</span>
+<span class="sd">        :rtype: :obj:`dict` &lt;:obj:`str`, :obj:`str`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">names</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{}</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">xmls</span> <span class="o">=</span> <span class="n">TangoUtils</span><span class="o">.</span><span class="n">command</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__nexusconfig_device</span><span class="p">,</span> <span class="s2">&quot;dataSources&quot;</span><span class="p">,</span>
+                <span class="p">[</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">ds</span><span class="p">)</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">names</span><span class="p">])</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">xmls</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">xmls</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">{}</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">xmls</span><span class="p">))</span>
 
 <div class="viewcode-block" id="DynamicComponent.create">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.DynamicComponent.DynamicComponent.create">[docs]</a>

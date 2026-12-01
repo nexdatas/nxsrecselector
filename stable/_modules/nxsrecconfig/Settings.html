@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.Settings &#8212; nxsrecconfig 4.16.0 documentation</title>
+    <title>nxsrecconfig.Settings &#8212; nxsrecconfig 4.16.1 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=6d71c67f"></script>
+    <script src="../../_static/documentation_options.js?v=c9094266"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.0/index.html">v4.16.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.15.0/index.html">v4.15.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.14.0/index.html">v4.14.0</a></li>
@@ -164,6 +165,8 @@
 
 <span class="kn">import</span> <span class="nn">json</span>
 <span class="kn">import</span> <span class="nn">gc</span>
+<span class="kn">import</span> <span class="nn">hashlib</span>
+<span class="kn">import</span> <span class="nn">re</span>
 <span class="kn">import</span> <span class="nn">xml.etree.ElementTree</span> <span class="k">as</span> <span class="nn">et</span>
 <span class="kn">from</span> <span class="nn">lxml.etree</span> <span class="kn">import</span> <span class="n">XMLParser</span>
 <span class="c1"># from lxml import etree</span>
@@ -415,16 +418,139 @@
     <span class="k">def</span> <span class="nf">__cachecomponent</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; provides cache component name if available</span>
 
+<span class="sd">        The cache component is used only if its key, i.e. the revision</span>
+<span class="sd">        of the configuration server and the selected components,</span>
+<span class="sd">        matches the current one, so it survives restarts of the server</span>
+<span class="sd">        and is not used after components or datasources were changed.</span>
+
 <span class="sd">        :returns: provides cache component name if available</span>
 <span class="sd">        :rtype: :obj:`str`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">cp</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cacheConfiguration</span><span class="p">:</span>
             <span class="n">cpnm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cachecpname</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">cpnm</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> \
-                    <span class="ow">and</span> <span class="n">cpnm</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">availableComponents</span><span class="p">():</span>
-                <span class="n">cp</span> <span class="o">=</span> <span class="n">cpnm</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">cpnm</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">availableComponents</span><span class="p">():</span>
+                    <span class="n">configdevice</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">setConfigInstance</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">internalRevisions</span><span class="p">(</span><span class="n">configdevice</span><span class="o">.</span><span class="n">version</span><span class="p">):</span>
+                        <span class="c1"># older configuration servers change the revision</span>
+                        <span class="c1"># with every dynamic component</span>
+                        <span class="k">if</span> <span class="n">cpnm</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                            <span class="n">cp</span> <span class="o">=</span> <span class="n">cpnm</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">xmls</span> <span class="o">=</span> <span class="n">TangoUtils</span><span class="o">.</span><span class="n">command</span><span class="p">(</span>
+                            <span class="n">configdevice</span><span class="p">,</span> <span class="s2">&quot;components&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">cpnm</span><span class="p">])</span>
+                        <span class="k">if</span> <span class="n">xmls</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">cacheKey</span><span class="p">(</span><span class="n">xmls</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> \
+                                <span class="bp">self</span><span class="o">.</span><span class="n">__currentCacheKey</span><span class="p">(</span><span class="n">configdevice</span><span class="p">):</span>
+                            <span class="n">cp</span> <span class="o">=</span> <span class="n">cpnm</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_streams</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                    <span class="s2">&quot;cacheComponent: </span><span class="si">%s</span><span class="s2"> cannot be validated: </span><span class="si">%s</span><span class="s2">&quot;</span>
+                    <span class="o">%</span> <span class="p">(</span><span class="n">cpnm</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)))</span>
         <span class="k">return</span> <span class="n">cp</span>
+
+    <span class="c1">#: (:obj:`str`) start of the cache key comment</span>
+    <span class="n">CACHE_KEY_TAG</span> <span class="o">=</span> <span class="s2">&quot;nxsrecselector-cache-key:&quot;</span>
+
+    <span class="c1">#: (:obj:`tuple` &lt;:obj:`int`&gt;) configuration server version which</span>
+    <span class="c1">#:    does not change the revision for dynamic and cache components</span>
+    <span class="n">INTERNAL_REVISIONS_VERSION</span> <span class="o">=</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">28</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Settings.internalRevisions">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.Settings.Settings.internalRevisions">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">internalRevisions</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">version</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; checks if the configuration server keeps its revision</span>
+<span class="sd">        for dynamic and cache components</span>
+
+<span class="sd">        :param version: configuration server version,</span>
+<span class="sd">                        e.g. ``2.28.0.XCS.1234``</span>
+<span class="sd">        :type version: :obj:`str`</span>
+<span class="sd">        :returns: if the cache key can contain the revision</span>
+<span class="sd">        :rtype: :obj:`bool`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">major</span><span class="p">,</span> <span class="n">minor</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="nb">int</span><span class="p">(</span><span class="n">vr</span><span class="p">)</span> <span class="k">for</span> <span class="n">vr</span> <span class="ow">in</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">version</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[:</span><span class="mi">2</span><span class="p">]]</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">major</span><span class="p">,</span> <span class="n">minor</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">INTERNAL_REVISIONS_VERSION</span></div>
+
+
+    <span class="k">def</span> <span class="nf">__currentCacheKey</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nexusconfig_device</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides the key of the cache component for the current state</span>
+
+<span class="sd">        :param nexusconfig_device: configuration server</span>
+<span class="sd">        :type nexusconfig_device: :class:`tango.DeviceProxy` \</span>
+<span class="sd">             or :class:`nxsconfigserver.XMLConfigurator.XMLConfigurator`</span>
+<span class="sd">        :returns: key with the configuration revision</span>
+<span class="sd">                  and the hash of the selected components</span>
+<span class="sd">        :rtype: :obj:`str`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">nexusconfig_device</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">nexusconfig_device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">setConfigInstance</span><span class="p">()</span>
+        <span class="n">revision</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">version</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">components</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components</span><span class="p">)))</span>
+        <span class="n">selection</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">components</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+        <span class="k">return</span> <span class="s2">&quot;rev=</span><span class="si">%s</span><span class="s2">;sel=</span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">revision</span><span class="p">,</span> <span class="n">selection</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Settings.cacheKey">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.Settings.Settings.cacheKey">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">cacheKey</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">xml</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; reads the key of the cache component</span>
+
+<span class="sd">        :param xml: cache component xml</span>
+<span class="sd">        :type xml: :obj:`str`</span>
+<span class="sd">        :returns: cache key or None</span>
+<span class="sd">        :rtype: :obj:`str`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">xml</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">&quot;&lt;!--\s*</span><span class="si">%s</span><span class="s2">\s*(\S+)\s*--&gt;&quot;</span> <span class="o">%</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">CACHE_KEY_TAG</span><span class="p">),</span>
+            <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">xml</span><span class="p">)[:</span><span class="mi">1024</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+<div class="viewcode-block" id="Settings.addCacheKey">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.Settings.Settings.addCacheKey">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">addCacheKey</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">xml</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; adds the key comment to the cache component xml</span>
+
+<span class="sd">        The comment is placed before the root element, so it is dropped</span>
+<span class="sd">        when the components are merged.</span>
+
+<span class="sd">        :param xml: cache component xml</span>
+<span class="sd">        :type xml: :obj:`str`</span>
+<span class="sd">        :param key: cache key</span>
+<span class="sd">        :type key: :obj:`str`</span>
+<span class="sd">        :returns: cache component xml with the key</span>
+<span class="sd">        :rtype: :obj:`str`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">xml</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">xml</span><span class="p">)</span>
+        <span class="n">comment</span> <span class="o">=</span> <span class="s2">&quot;&lt;!-- </span><span class="si">%s</span><span class="s2"> </span><span class="si">%s</span><span class="s2"> --&gt;&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">CACHE_KEY_TAG</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">xml</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;&lt;?xml&quot;</span><span class="p">):</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">xml</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;?&gt;&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span>
+            <span class="k">return</span> <span class="n">xml</span><span class="p">[:</span><span class="n">end</span><span class="p">]</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="n">comment</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="n">xml</span><span class="p">[</span><span class="n">end</span><span class="p">:]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">comment</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="n">xml</span></div>
+
+
+    <span class="k">def</span> <span class="nf">__storeCache</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nexusconfig_device</span><span class="p">,</span> <span class="n">mxml</span><span class="p">,</span> <span class="n">cpnm</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; stores the cache component with its key</span>
+
+<span class="sd">        :param nexusconfig_device: configuration server</span>
+<span class="sd">        :type nexusconfig_device: :class:`tango.DeviceProxy` \</span>
+<span class="sd">             or :class:`nxsconfigserver.XMLConfigurator.XMLConfigurator`</span>
+<span class="sd">        :param mxml: cache component xml</span>
+<span class="sd">        :type mxml: :obj:`str`</span>
+<span class="sd">        :param cpnm: cache component name</span>
+<span class="sd">        :type cpnm: :obj:`str`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">xmlstring</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">addCacheKey</span><span class="p">(</span>
+            <span class="n">mxml</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__currentCacheKey</span><span class="p">(</span><span class="n">nexusconfig_device</span><span class="p">))</span>
+        <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">storeComponent</span><span class="p">(</span><span class="n">cpnm</span><span class="p">)</span>
 
     <span class="c1">#: (:obj:`str`) server version</span>
     <span class="n">cacheComponent</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span>
@@ -1464,8 +1590,19 @@
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.Settings.Settings.clearCache">[docs]</a>
     <span class="k">def</span> <span class="nf">clearCache</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; clear Cache</span>
+
+<span class="sd">        removes also the cache components stored in the configuration</span>
+<span class="sd">        server, i.e. ``__configuration_&lt;mntgrp&gt;__``</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span> <span class="o">=</span> <span class="p">{}</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">cp</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">availableComponents</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">cp</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__configuration_&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">cp</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__configCommand</span><span class="p">(</span><span class="s2">&quot;deleteComponent&quot;</span><span class="p">,</span> <span class="n">cp</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_streams</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                <span class="s2">&quot;clearCache: cache components cannot be removed: </span><span class="si">%s</span><span class="s2">&quot;</span>
+                <span class="o">%</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Settings.loadProfile">
@@ -1561,9 +1698,8 @@
             <span class="k">if</span> <span class="n">mg</span><span class="p">:</span>
                 <span class="n">mxml</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">xmlcache</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">mxml</span><span class="p">:</span>
-                    <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">xmlstring</span> <span class="o">=</span> <span class="n">mxml</span>
                     <span class="n">cpnm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cachecpname</span><span class="p">(</span><span class="n">mg</span><span class="p">)</span>
-                    <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">storeComponent</span><span class="p">(</span><span class="n">cpnm</span><span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__storeCache</span><span class="p">(</span><span class="n">nexusconfig_device</span><span class="p">,</span> <span class="n">mxml</span><span class="p">,</span> <span class="n">cpnm</span><span class="p">)</span>
                     <span class="k">if</span> <span class="n">empty</span> <span class="ow">or</span> <span class="n">cpnm</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="p">[</span><span class="n">cpnm</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
                     <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">xmlstring</span> <span class="o">=</span> <span class="n">xml</span>
@@ -1609,9 +1745,8 @@
             <span class="k">if</span> <span class="n">mg</span><span class="p">:</span>
                 <span class="n">mxml</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">xmlcache</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">mxml</span><span class="p">:</span>
-                    <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">xmlstring</span> <span class="o">=</span> <span class="n">mxml</span>
                     <span class="n">cpnm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cachecpname</span><span class="p">(</span><span class="n">mg</span><span class="p">)</span>
-                    <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">storeComponent</span><span class="p">(</span><span class="n">cpnm</span><span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__storeCache</span><span class="p">(</span><span class="n">nexusconfig_device</span><span class="p">,</span> <span class="n">mxml</span><span class="p">,</span> <span class="n">cpnm</span><span class="p">)</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="p">[</span><span class="n">cpnm</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
                     <span class="n">nexusconfig_device</span><span class="o">.</span><span class="n">xmlstring</span> <span class="o">=</span> <span class="n">xml</span>
         <span class="k">return</span> <span class="n">xml</span></div>

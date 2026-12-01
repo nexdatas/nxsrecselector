@@ -5,10 +5,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>nxsrecconfig package &#8212; nxsrecconfig 4.16.0 documentation</title>
+    <title>nxsrecconfig package &#8212; nxsrecconfig 4.16.1 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="_static/documentation_options.js?v=6d71c67f"></script>
+    <script src="_static/documentation_options.js?v=c9094266"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="genindex.html" />
@@ -761,6 +761,9 @@
 </li>
 <li><a class="reference internal" href="#module-nxsrecconfig.Settings">nxsrecconfig.Settings module</a><ul>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings"><code class="docutils literal notranslate"><span class="pre">Settings</span></code></a><ul>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.CACHE_KEY_TAG"><code class="docutils literal notranslate"><span class="pre">Settings.CACHE_KEY_TAG</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.INTERNAL_REVISIONS_VERSION"><code class="docutils literal notranslate"><span class="pre">Settings.INTERNAL_REVISIONS_VERSION</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.addCacheKey"><code class="docutils literal notranslate"><span class="pre">Settings.addCacheKey()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.addStepDataSources"><code class="docutils literal notranslate"><span class="pre">Settings.addStepDataSources()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.adminDataNames"><code class="docutils literal notranslate"><span class="pre">Settings.adminDataNames</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.administratorDataNames"><code class="docutils literal notranslate"><span class="pre">Settings.administratorDataNames()</span></code></a></li>
@@ -773,6 +776,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.backend"><code class="docutils literal notranslate"><span class="pre">Settings.backend</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheComponent"><code class="docutils literal notranslate"><span class="pre">Settings.cacheComponent</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheConfiguration"><code class="docutils literal notranslate"><span class="pre">Settings.cacheConfiguration</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheKey"><code class="docutils literal notranslate"><span class="pre">Settings.cacheKey()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheWriterConfiguration"><code class="docutils literal notranslate"><span class="pre">Settings.cacheWriterConfiguration()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.canfaildatasources"><code class="docutils literal notranslate"><span class="pre">Settings.canfaildatasources</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.channelProperties"><code class="docutils literal notranslate"><span class="pre">Settings.channelProperties()</span></code></a></li>
@@ -809,6 +813,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.globalUserData"><code class="docutils literal notranslate"><span class="pre">Settings.globalUserData</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.importEnvProfile"><code class="docutils literal notranslate"><span class="pre">Settings.importEnvProfile()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.importMntGrp"><code class="docutils literal notranslate"><span class="pre">Settings.importMntGrp()</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.internalRevisions"><code class="docutils literal notranslate"><span class="pre">Settings.internalRevisions()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.isMntGrpUpdated"><code class="docutils literal notranslate"><span class="pre">Settings.isMntGrpUpdated()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.linkdatasources"><code class="docutils literal notranslate"><span class="pre">Settings.linkdatasources</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.loadProfile"><code class="docutils literal notranslate"><span class="pre">Settings.loadProfile()</span></code></a></li>
@@ -1687,6 +1692,9 @@
 </li>
 <li><a class="reference internal" href="#module-nxsrecconfig.Settings">nxsrecconfig.Settings module</a><ul>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings"><code class="docutils literal notranslate"><span class="pre">Settings</span></code></a><ul>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.CACHE_KEY_TAG"><code class="docutils literal notranslate"><span class="pre">Settings.CACHE_KEY_TAG</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.INTERNAL_REVISIONS_VERSION"><code class="docutils literal notranslate"><span class="pre">Settings.INTERNAL_REVISIONS_VERSION</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.addCacheKey"><code class="docutils literal notranslate"><span class="pre">Settings.addCacheKey()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.addStepDataSources"><code class="docutils literal notranslate"><span class="pre">Settings.addStepDataSources()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.adminDataNames"><code class="docutils literal notranslate"><span class="pre">Settings.adminDataNames</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.administratorDataNames"><code class="docutils literal notranslate"><span class="pre">Settings.administratorDataNames()</span></code></a></li>
@@ -1699,6 +1707,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.backend"><code class="docutils literal notranslate"><span class="pre">Settings.backend</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheComponent"><code class="docutils literal notranslate"><span class="pre">Settings.cacheComponent</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheConfiguration"><code class="docutils literal notranslate"><span class="pre">Settings.cacheConfiguration</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheKey"><code class="docutils literal notranslate"><span class="pre">Settings.cacheKey()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.cacheWriterConfiguration"><code class="docutils literal notranslate"><span class="pre">Settings.cacheWriterConfiguration()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.canfaildatasources"><code class="docutils literal notranslate"><span class="pre">Settings.canfaildatasources</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.channelProperties"><code class="docutils literal notranslate"><span class="pre">Settings.channelProperties()</span></code></a></li>
@@ -1735,6 +1744,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.globalUserData"><code class="docutils literal notranslate"><span class="pre">Settings.globalUserData</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.importEnvProfile"><code class="docutils literal notranslate"><span class="pre">Settings.importEnvProfile()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.importMntGrp"><code class="docutils literal notranslate"><span class="pre">Settings.importMntGrp()</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.internalRevisions"><code class="docutils literal notranslate"><span class="pre">Settings.internalRevisions()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.isMntGrpUpdated"><code class="docutils literal notranslate"><span class="pre">Settings.isMntGrpUpdated()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.linkdatasources"><code class="docutils literal notranslate"><span class="pre">Settings.linkdatasources</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.Settings.Settings.loadProfile"><code class="docutils literal notranslate"><span class="pre">Settings.loadProfile()</span></code></a></li>
@@ -1914,6 +1924,7 @@
       <li><a class="reference external" href="index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="index/../../v4.16.0/index.html">v4.16.0</a></li>
       <li><a class="reference external" href="index/../../v4.15.0/index.html">v4.15.0</a></li>
       <li><a class="reference external" href="index/../../v4.14.0/index.html">v4.14.0</a></li>
@@ -3925,7 +3936,7 @@ are not written, the scan data are stored by BLISS itself.</p>
 <p>The profile of the active BLISS measurement group is used by default.</p>
 <p>The INIT fields are evaluated when the scan starts and the FINAL fields
 when the scan ends, by NXSDataWriter (<a class="reference external" href="https://nexdatas.github.io/nxsdatawriter/stable/nxswriter.html#module-nxswriter" title="(in nxswriter v3.27)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nxswriter</span></code></a>) with the <code class="docutils literal notranslate"><span class="pre">h5map</span></code>
-writer of <a class="reference external" href="https://nexdatas.github.io/nxstools/stable/nxstools.html#module-nxstools" title="(in NXSTools v4.73)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nxstools</span></code></a>, which builds the NeXus tree in memory.
+writer of <a class="reference external" href="https://nexdatas.github.io/nxstools/stable/nxstools.html#module-nxstools" title="(in NXSTools v4.74)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nxstools</span></code></a>, which builds the NeXus tree in memory.
 Links to the written fields are kept, links to STEP fields are dropped.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">nxsmeta.register(links=True)</span></code> the STEP fields are added at their
 NeXus paths as links to the datasets of the BLISS channels,
@@ -5262,7 +5273,7 @@ of given component</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>nexusconfig_device</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.27)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – configserver configuration server</p></li>
+<li><p><strong>nexusconfig_device</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.28)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – configserver configuration server</p></li>
 <li><p><strong>tree</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>) – flag for output tree dictionary</p></li>
 <li><p><strong>pyevalfromscript</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>) – if evalulate PYEVAL datasources from script</p></li>
 </ul>
@@ -5413,7 +5424,7 @@ of given component</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>nexusconfig_device</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.27)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – configserver configuration server</p></li>
+<li><p><strong>nexusconfig_device</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.28)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – configserver configuration server</p></li>
 <li><p><strong>defaultpath</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – default dynamic component path</p></li>
 <li><p><strong>backend</strong> (<a class="reference internal" href="#nxsrecconfig.ScanBackend.ScanBackend" title="nxsrecconfig.ScanBackend.ScanBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsrecconfig.ScanBackend.ScanBackend</span></code></a>) – scan backend providing channel sources,
 sardana pool channels if None</p></li>
@@ -8286,7 +8297,7 @@ Sardana, only via a scan backend: its scan environment, its channels
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>door</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – door device name</p></li>
-<li><p><strong>configdevice</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.27)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – configuration server</p></li>
+<li><p><strong>configdevice</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.28)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – configuration server</p></li>
 <li><p><strong>channels</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#list" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>&gt;) – pool channels</p></li>
 <li><p><strong>componentgroup</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#dict" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dict</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a> , <a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>&gt;) – preselected component group</p></li>
 <li><p><strong>channelerrors</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#list" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>&gt;) – list of deactivated component errors</p></li>
@@ -9157,7 +9168,7 @@ It adds new channels to DataSourceSelection</p>
 <dd class="field-odd"><p>set config instance</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.27)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a></p>
+<dd class="field-even"><p><a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.28)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -9211,6 +9222,41 @@ or <code class="docutils literal notranslate"><span class="pre">null</span></cod
 </ul>
 </dd>
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.CACHE_KEY_TAG">
+<span class="sig-name descname"><span class="pre">CACHE_KEY_TAG</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'nxsrecselector-cache-key:'</span></em><a class="headerlink" href="#nxsrecconfig.Settings.Settings.CACHE_KEY_TAG" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) start of the cache key comment</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.INTERNAL_REVISIONS_VERSION">
+<span class="sig-name descname"><span class="pre">INTERNAL_REVISIONS_VERSION</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(2,</span> <span class="pre">28)</span></em><a class="headerlink" href="#nxsrecconfig.Settings.Settings.INTERNAL_REVISIONS_VERSION" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#tuple" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tuple</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/functions.html#int" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>&gt;) configuration server version which
+does not change the revision for dynamic and cache components</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.addCacheKey">
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">addCacheKey</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">xml</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.addCacheKey"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.addCacheKey" title="Link to this definition">¶</a></dt>
+<dd><p>adds the key comment to the cache component xml</p>
+<p>The comment is placed before the root element, so it is dropped
+when the components are merged.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>xml</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – cache component xml</p></li>
+<li><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – cache key</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>cache component xml with the key</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.addStepDataSources">
 <span class="sig-name descname"><span class="pre">addStepDataSources</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">datasources</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.addStepDataSources"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.addStepDataSources" title="Link to this definition">¶</a></dt>
@@ -9343,6 +9389,23 @@ or <code class="docutils literal notranslate"><span class="pre">null</span></cod
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.cacheKey">
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">cacheKey</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">xml</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.cacheKey"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.cacheKey" title="Link to this definition">¶</a></dt>
+<dd><p>reads the key of the cache component</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>xml</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – cache component xml</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>cache key or None</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.cacheWriterConfiguration">
 <span class="sig-name descname"><span class="pre">cacheWriterConfiguration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cps</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.cacheWriterConfiguration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.cacheWriterConfiguration" title="Link to this definition">¶</a></dt>
 <dd><p>create cache and clean stepdatasources and linkdatasources</p>
@@ -9386,6 +9449,8 @@ or <code class="docutils literal notranslate"><span class="pre">null</span></cod
 <dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.clearCache">
 <span class="sig-name descname"><span class="pre">clearCache</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.clearCache"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.clearCache" title="Link to this definition">¶</a></dt>
 <dd><p>clear Cache</p>
+<p>removes also the cache components stored in the configuration
+server, i.e. <code class="docutils literal notranslate"><span class="pre">__configuration_&lt;mntgrp&gt;__</span></code></p>
 </dd></dl>
 
 <dl class="py property">
@@ -9668,6 +9733,25 @@ or <code class="docutils literal notranslate"><span class="pre">null</span></cod
 <dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.importMntGrp">
 <span class="sig-name descname"><span class="pre">importMntGrp</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.importMntGrp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.importMntGrp" title="Link to this definition">¶</a></dt>
 <dd><p>import setting from active measurement</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.internalRevisions">
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">internalRevisions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">version</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.internalRevisions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.internalRevisions" title="Link to this definition">¶</a></dt>
+<dd><p>checks if the configuration server keeps its revision
+for dynamic and cache components</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>version</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – configuration server version,
+e.g. <code class="docutils literal notranslate"><span class="pre">2.28.0.XCS.1234</span></code></p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>if the cache key can contain the revision</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -10627,7 +10711,7 @@ e.g. -1 or None</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>server</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.27)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – tango server name or package name</p></li>
+<li><p><strong>server</strong> (<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/client_api/device_proxy.html#tango.DeviceProxy" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.DeviceProxy</span></code></a>              or <a class="reference external" href="https://nexdatas.github.io/nxsconfigserver/stable/nxsconfigserver.html#nxsconfigserver.XMLConfigurator.XMLConfigurator" title="(in nxsconfigserver v2.28)"><code class="xref py py-class docutils literal notranslate"><span class="pre">nxsconfigserver.XMLConfigurator.XMLConfigurator</span></code></a>) – tango server name or package name</p></li>
 <li><p><strong>command</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – command name</p></li>
 <li><p><strong>var</strong> ([ <cite>any</cite> ]) – command variable list</p></li>
 </ul>
