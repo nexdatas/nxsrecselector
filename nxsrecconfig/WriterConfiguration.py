@@ -396,6 +396,34 @@ class WriterConfiguration(object):
             return []
         return list(self.moveables())
 
+    def __componentSources(self, cmps):
+        """ provides datasources of all components with one selector call
+
+        :param cmps: component names
+        :type cmps: :obj:`list` <:obj:`str`>
+        :returns: datasource descriptions by component name or None
+                  if they cannot be fetched at once, e.g. for a wrongly
+                  defined component or an older selector
+        :rtype: :obj:`dict` <:obj:`str`, :obj:`list` <:obj:`dict`>>
+        """
+        if not cmps:
+            return {}
+        try:
+            cpdss = json.loads(
+                self.command("componentSources", list(cmps)))
+            sources = dict((cp, []) for cp in cmps)
+            for ds in cpdss:
+                cp = ds.get("cpname")
+                if cp not in sources:
+                    return None
+                sources[cp].append(ds)
+            return sources
+        except Exception as e:
+            self.log.debug(
+                "searchDataSources:  datasources of all components "
+                "cannot be fetched at once: %s" % str(e))
+            return None
+
     def searchDataSources(self, nexuscomponents, cfm, dyncp, userkeys):
         """ searches the datasources of the scan in the components
 
@@ -436,12 +464,16 @@ class WriterConfiguration(object):
         nds = nds if nds else []
         datasources = list(set(nds) | set(self.deviceAliases.keys()))
         hascpsrcs = hasattr(self.selector, 'componentSources')
+        cpsources = self.__componentSources(cmps) if hascpsrcs else None
         for cp in cmps:
             self.log.debug('searchDataSources:  component item: %s' % cp)
             try:
                 if hascpsrcs:
-                    cpdss = json.loads(
-                        self.command("componentSources", [cp]))
+                    if cpsources is not None:
+                        cpdss = cpsources.get(cp, [])
+                    else:
+                        cpdss = json.loads(
+                            self.command("componentSources", [cp]))
                     adss = [ds["dsname"] for ds in cpdss
                             if 'parentobj' not in ds or
                             ds['parentobj'] in ['field', 'map', 'vds']]

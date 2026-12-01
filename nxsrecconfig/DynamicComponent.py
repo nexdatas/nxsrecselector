@@ -298,6 +298,9 @@ class DynamicComponent(object):
         """
         dsources = self.__initdsources \
             if strategy == 'INIT' else self.__stepdsources
+        # the datasources of the configuration server are fetched at once
+        dsxmls = self.__dataSourceXMLs(
+            [ds for ds in dsources if ds not in created and ds in avds])
         for ds in dsources:
             if ds not in created:
                 path, field = self.__getPathField(
@@ -314,9 +317,12 @@ class DynamicComponent(object):
 
                 shape, nxtype = None, self.__defaulttype
                 if ds in avds:
-                    dsource = TangoUtils.command(
-                        self.__nexusconfig_device, "dataSources",
-                        [Utils.tostr(ds)])
+                    if ds in dsxmls:
+                        dsource = [dsxmls[ds]]
+                    else:
+                        dsource = TangoUtils.command(
+                            self.__nexusconfig_device, "dataSources",
+                            [Utils.tostr(ds)])
                     root = et.fromstring(
                         bytes(dsource[0], "UTF-8"),
                         parser=XMLParser(collect_ids=False))
@@ -347,6 +353,28 @@ class DynamicComponent(object):
                                        ds, shape, strategy=strategy)
                 if link:
                     self.__createLink(nxdata, path, field)
+
+    def __dataSourceXMLs(self, names):
+        """ provides XML of datasources from the configuration server
+
+        :param names: datasource names
+        :type names: :obj:`list` <:obj:`str`>
+        :returns: XML strings by datasource names, empty if they cannot
+                  be fetched at once
+        :rtype: :obj:`dict` <:obj:`str`, :obj:`str`>
+        """
+        names = list(dict.fromkeys(names))
+        if not names:
+            return {}
+        try:
+            xmls = TangoUtils.command(
+                self.__nexusconfig_device, "dataSources",
+                [Utils.tostr(ds) for ds in names])
+        except Exception:
+            return {}
+        if not xmls or len(xmls) != len(names):
+            return {}
+        return dict(zip(names, xmls))
 
     def create(self):
         """ creates dynamic component
