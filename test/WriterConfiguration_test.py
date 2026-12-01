@@ -72,6 +72,7 @@ class FakeSelector(object):
         self.linkdatasources = '[]'
         self.cachecomponent = ""
         self.calls = []
+        self.broken = None
         self.writerConfVars = None
         self.writerStepDss = None
 
@@ -86,7 +87,11 @@ class FakeSelector(object):
         return list(self.mandatory)
 
     def componentSources(self, cps):
-        return json.dumps(self.cpsources.get(cps[0], []))
+        self.calls.append(("componentSources", list(cps)))
+        if self.broken in cps:
+            raise Exception("component '%s' is broken" % self.broken)
+        return json.dumps([dict(ds, cpname=cp) for cp in cps
+                           for ds in self.cpsources.get(cp, [])])
 
     def availableTimers(self):
         return list(self.timers)
@@ -328,6 +333,47 @@ class WriterConfigurationTest(unittest.TestCase):
                 [numpy.int16(3), numpy.float32(1.5), numpy.bool_(True),
                  numpy.array([1, 2])], cls=NumpyEncoder)),
             [3, 1.5, True, [1, 2]])
+
+    def test_component_sources_at_once(self):
+        selector = FakeSelector(
+            components=["slit1", "slit2"],
+            cpsources={"slit1": [source("exp_c01")],
+                       "slit2": [source("exp_c02")]},
+            selected=["exp_c01", "exp_c02"])
+        wc = WriterConfiguration(selector, self.profile(), {}, Log(),
+                                 getalias=getalias)
+        wc.create(self.env(), {})
+        calls = [c for c in selector.calls if c[0] == "componentSources"]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sorted(calls[0][1]), ["slit1", "slit2"])
+        # both channels are found in the components
+        dcp = [c for c in selector.calls
+               if c[0] == "createDynamicComponent"][0][1]
+        self.assertEqual(sorted(json.loads(dcp[0])), ["mot01"])
+
+    def test_component_sources_fallback(self):
+        selector = FakeSelector(
+            components=["slit1", "slit2"],
+            cpsources={"slit1": [source("exp_c01")],
+                       "slit2": [source("exp_c02")]},
+            selected=["exp_c01", "exp_c02"])
+        selector.broken = "slit2"
+        log = Log()
+        wc = WriterConfiguration(selector, self.profile(), {}, log,
+                                 getalias=getalias)
+        wc.create(self.env(), {})
+        calls = [c for c in selector.calls if c[0] == "componentSources"]
+        # one call for all components, then one call per component
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sorted(c[1][0] for c in calls[1:]),
+                         ["slit1", "slit2"])
+        self.assertEqual(
+            [w for w in log.warnings() if "wrongly defined" in w],
+            ["Component 'slit2' wrongly defined in DB!"])
+        # the channel of the working component is still found
+        dcp = [c for c in selector.calls
+               if c[0] == "createDynamicComponent"][0][1]
+        self.assertEqual(sorted(json.loads(dcp[0])), ["exp_c02", "mot01"])
 
 
 if __name__ == '__main__':

@@ -21,6 +21,8 @@
 
 import json
 import gc
+import hashlib
+import re
 import xml.etree.ElementTree as et
 from lxml.etree import XMLParser
 # from lxml import etree
@@ -264,16 +266,130 @@ class Settings(object):
     def __cachecomponent(self):
         """ provides cache component name if available
 
+        The cache component is used only if its key, i.e. the revision
+        of the configuration server and the selected components,
+        matches the current one, so it survives restarts of the server
+        and is not used after components or datasources were changed.
+
         :returns: provides cache component name if available
         :rtype: :obj:`str`
         """
         cp = ""
         if self.cacheConfiguration:
             cpnm = self.__cachecpname()
-            if cpnm in self.__cached.keys() \
-                    and cpnm in self.availableComponents():
-                cp = cpnm
+            try:
+                if cpnm in self.availableComponents():
+                    configdevice = self.__selector.setConfigInstance()
+                    if not self.internalRevisions(configdevice.version):
+                        # older configuration servers change the revision
+                        # with every dynamic component
+                        if cpnm in self.__cached.keys():
+                            cp = cpnm
+                    else:
+                        xmls = TangoUtils.command(
+                            configdevice, "components", [cpnm])
+                        if xmls and self.cacheKey(xmls[0]) == \
+                                self.__currentCacheKey(configdevice):
+                            cp = cpnm
+            except Exception as e:
+                self._streams.debug(
+                    "cacheComponent: %s cannot be validated: %s"
+                    % (cpnm, str(e)))
         return cp
+
+    #: (:obj:`str`) start of the cache key comment
+    CACHE_KEY_TAG = "nxsrecselector-cache-key:"
+
+    #: (:obj:`tuple` <:obj:`int`>) configuration server version which
+    #:    does not change the revision for dynamic and cache components
+    INTERNAL_REVISIONS_VERSION = (2, 28)
+
+    @classmethod
+    def internalRevisions(cls, version):
+        """ checks if the configuration server keeps its revision
+        for dynamic and cache components
+
+        :param version: configuration server version,
+                        e.g. ``2.28.0.XCS.1234``
+        :type version: :obj:`str`
+        :returns: if the cache key can contain the revision
+        :rtype: :obj:`bool`
+        """
+        try:
+            major, minor = [
+                int(vr) for vr in Utils.tostr(version).split(".")[:2]]
+        except Exception:
+            return False
+        return (major, minor) >= cls.INTERNAL_REVISIONS_VERSION
+
+    def __currentCacheKey(self, nexusconfig_device=None):
+        """ provides the key of the cache component for the current state
+
+        :param nexusconfig_device: configuration server
+        :type nexusconfig_device: :class:`tango.DeviceProxy` \
+             or :class:`nxsconfigserver.XMLConfigurator.XMLConfigurator`
+        :returns: key with the configuration revision
+                  and the hash of the selected components
+        :rtype: :obj:`str`
+        """
+        if nexusconfig_device is None:
+            nexusconfig_device = self.__selector.setConfigInstance()
+        revision = Utils.tostr(nexusconfig_device.version).split(".")[-1]
+        components = json.dumps(sorted(set(self.components)))
+        selection = hashlib.sha1(components.encode("utf-8")).hexdigest()
+        return "rev=%s;sel=%s" % (revision, selection)
+
+    @classmethod
+    def cacheKey(cls, xml):
+        """ reads the key of the cache component
+
+        :param xml: cache component xml
+        :type xml: :obj:`str`
+        :returns: cache key or None
+        :rtype: :obj:`str`
+        """
+        if not xml:
+            return None
+        found = re.search(
+            r"<!--\s*%s\s*(\S+)\s*-->" % re.escape(cls.CACHE_KEY_TAG),
+            Utils.tostr(xml)[:1024])
+        return found.group(1) if found else None
+
+    @classmethod
+    def addCacheKey(cls, xml, key):
+        """ adds the key comment to the cache component xml
+
+        The comment is placed before the root element, so it is dropped
+        when the components are merged.
+
+        :param xml: cache component xml
+        :type xml: :obj:`str`
+        :param key: cache key
+        :type key: :obj:`str`
+        :returns: cache component xml with the key
+        :rtype: :obj:`str`
+        """
+        xml = Utils.tostr(xml)
+        comment = "<!-- %s %s -->" % (cls.CACHE_KEY_TAG, key)
+        if xml.startswith("<?xml"):
+            end = xml.find("?>") + 2
+            return xml[:end] + "\n" + comment + "\n" + xml[end:].lstrip()
+        return comment + "\n" + xml
+
+    def __storeCache(self, nexusconfig_device, mxml, cpnm):
+        """ stores the cache component with its key
+
+        :param nexusconfig_device: configuration server
+        :type nexusconfig_device: :class:`tango.DeviceProxy` \
+             or :class:`nxsconfigserver.XMLConfigurator.XMLConfigurator`
+        :param mxml: cache component xml
+        :type mxml: :obj:`str`
+        :param cpnm: cache component name
+        :type cpnm: :obj:`str`
+        """
+        nexusconfig_device.xmlstring = self.addCacheKey(
+            mxml, self.__currentCacheKey(nexusconfig_device))
+        nexusconfig_device.storeComponent(cpnm)
 
     #: (:obj:`str`) server version
     cacheComponent = property(
@@ -1245,8 +1361,19 @@ class Settings(object):
 
     def clearCache(self):
         """ clear Cache
+
+        removes also the cache components stored in the configuration
+        server, i.e. ``__configuration_<mntgrp>__``
         """
         self.__cached = {}
+        try:
+            for cp in self.availableComponents():
+                if cp.startswith("__configuration_") and cp.endswith("__"):
+                    self.__configCommand("deleteComponent", cp)
+        except Exception as e:
+            self._streams.debug(
+                "clearCache: cache components cannot be removed: %s"
+                % str(e))
 
     def loadProfile(self):
         """ loads configuration
@@ -1330,9 +1457,8 @@ class Settings(object):
             if mg:
                 mxml = Utils.tostr(nexusconfig_device.xmlcache)
                 if mxml:
-                    nexusconfig_device.xmlstring = mxml
                     cpnm = self.__cachecpname(mg)
-                    nexusconfig_device.storeComponent(cpnm)
+                    self.__storeCache(nexusconfig_device, mxml, cpnm)
                     if empty or cpnm not in self.__cached.keys():
                         self.__cached[cpnm] = None
                     nexusconfig_device.xmlstring = xml
@@ -1375,9 +1501,8 @@ class Settings(object):
             if mg:
                 mxml = Utils.tostr(nexusconfig_device.xmlcache)
                 if mxml:
-                    nexusconfig_device.xmlstring = mxml
                     cpnm = self.__cachecpname(mg)
-                    nexusconfig_device.storeComponent(cpnm)
+                    self.__storeCache(nexusconfig_device, mxml, cpnm)
                     self.__cached[cpnm] = None
                     nexusconfig_device.xmlstring = xml
         return xml
