@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.16.1 documentation</title>
+    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.17.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=c9094266"></script>
+    <script src="../../_static/documentation_options.js?v=1ca48c26"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.16</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.17</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.0/index.html">v4.16.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.15.0/index.html">v4.15.0</a></li>
@@ -175,6 +176,7 @@
 
 
 <span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="n">Utils</span><span class="p">,</span> <span class="n">TangoUtils</span><span class="p">,</span> <span class="n">PoolUtils</span>
+<span class="kn">from</span> <span class="nn">.WriterConfiguration</span> <span class="kn">import</span> <span class="n">valueRefVDS</span>
 
 
 <div class="viewcode-block" id="DynamicComponent">
@@ -413,7 +415,8 @@
 <span class="sd">        :param definition: definition node</span>
 <span class="sd">        :type definition: :class:`lxml.etree.Element`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">special</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;unit&quot;</span><span class="p">,</span> <span class="s2">&quot;shape&quot;</span><span class="p">]</span>
+        <span class="n">special</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;unit&quot;</span><span class="p">,</span> <span class="s2">&quot;shape&quot;</span><span class="p">,</span>
+                   <span class="s2">&quot;value_ref&quot;</span><span class="p">,</span> <span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">]</span>
 
         <span class="k">for</span> <span class="n">dd</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__stepdsourcesDict</span><span class="p">:</span>
             <span class="n">defaultpath</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__defaultpath</span>
@@ -434,9 +437,14 @@
             <span class="n">created</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">alias</span><span class="p">)</span>
             <span class="n">nxtype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__npTn</span><span class="p">[</span><span class="n">dd</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]]</span> \
                 <span class="k">if</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__npTn</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="s1">&#39;NX_CHAR&#39;</span>
-            <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span>
-                <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span>
-                <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">],</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="n">dstype</span><span class="o">=</span><span class="s1">&#39;CLIENT&#39;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">&quot;STEP&quot;</span> <span class="ow">and</span> <span class="n">valueRefVDS</span><span class="p">(</span><span class="n">dd</span><span class="p">):</span>
+                <span class="c1"># frames referenced by the channel values</span>
+                <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createVDS</span><span class="p">(</span>
+                    <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span>
+                    <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span>
+                    <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">],</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="n">dstype</span><span class="o">=</span><span class="s1">&#39;CLIENT&#39;</span><span class="p">)</span>
             <span class="k">if</span> <span class="s2">&quot;unit&quot;</span> <span class="ow">in</span> <span class="n">dd</span><span class="p">:</span>
                 <span class="n">xmlfield</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;units&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">dd</span><span class="p">[</span><span class="s2">&quot;unit&quot;</span><span class="p">])</span>
             <span class="k">for</span> <span class="n">ky</span><span class="p">,</span> <span class="n">vl</span> <span class="ow">in</span> <span class="n">dd</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -757,6 +765,60 @@
                 <span class="n">dim</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
                 <span class="n">dim</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">shape</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
         <span class="k">return</span> <span class="n">field</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">__createVDS</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">fname</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">sname</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; creates XML node of a virtual dataset of frames referenced</span>
+<span class="sd">        by STEP values of a channel, i.e. by ``h5file://&lt;file&gt;::&lt;dataset&gt;``</span>
+
+<span class="sd">        :param parent: parent node</span>
+<span class="sd">        :type parent: :class:`lxml.etree.Element`</span>
+<span class="sd">        :param fname: field name</span>
+<span class="sd">        :type fname: :obj:`str`</span>
+<span class="sd">        :param nxtype: field NeXus type</span>
+<span class="sd">        :type nxtype: :obj:`str`</span>
+<span class="sd">        :param sname: data source name</span>
+<span class="sd">        :type sname: :obj:`str`</span>
+<span class="sd">        :param record: record of the value references</span>
+<span class="sd">        :type record: :obj:`str`</span>
+<span class="sd">        :param shape: frame shape</span>
+<span class="sd">        :type shape: :obj:`list`&lt; :obj:`int`&gt;:</span>
+<span class="sd">        :returns: etree xml vds element</span>
+<span class="sd">        :rtype dstyp: :class:`lxml.etree.Element`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">vds</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;vds&quot;</span><span class="p">)</span>
+        <span class="n">parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">vds</span><span class="p">)</span>
+        <span class="n">vds</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">nxtype</span>
+        <span class="n">vds</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">fname</span>
+
+        <span class="c1"># the scan dimension and the frame dimensions</span>
+        <span class="n">rank</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">))</span>
+        <span class="n">dm</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;dimensions&quot;</span><span class="p">)</span>
+        <span class="n">vds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dm</span><span class="p">)</span>
+        <span class="n">dm</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;rank&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">rank</span>
+
+        <span class="c1"># every STEP value maps one frame, i.e. [1, &lt;frame shape&gt;]</span>
+        <span class="n">vmap</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;map&quot;</span><span class="p">)</span>
+        <span class="n">vds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">vmap</span><span class="p">)</span>
+        <span class="n">mdm</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;dimensions&quot;</span><span class="p">)</span>
+        <span class="n">vmap</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">mdm</span><span class="p">)</span>
+        <span class="n">mdm</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;rank&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">rank</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">length</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">([</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="n">shape</span><span class="p">)):</span>
+            <span class="n">dim</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;dim&quot;</span><span class="p">)</span>
+            <span class="n">mdm</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+            <span class="n">dim</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">dim</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">length</span><span class="p">)</span>
+        <span class="n">strategynode</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">)</span>
+        <span class="n">vmap</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">strategynode</span><span class="p">)</span>
+        <span class="n">strategynode</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;mode&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;STEP&quot;</span>
+        <span class="n">dsource</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;datasource&quot;</span><span class="p">)</span>
+        <span class="n">vmap</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dsource</span><span class="p">)</span>
+        <span class="n">dsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">sname</span>
+        <span class="n">dsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;CLIENT&quot;</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;record&quot;</span><span class="p">)</span>
+        <span class="n">dsource</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+        <span class="n">rec</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+        <span class="k">return</span> <span class="n">vds</span>
 
 <div class="viewcode-block" id="DynamicComponent.remove">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.DynamicComponent.DynamicComponent.remove">[docs]</a>

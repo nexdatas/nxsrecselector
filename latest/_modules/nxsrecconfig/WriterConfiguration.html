@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.16.1 documentation</title>
+    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.17.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=c9094266"></script>
+    <script src="../../_static/documentation_options.js?v=1ca48c26"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.16</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.17</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.0/index.html">v4.16.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.15.0/index.html">v4.15.0</a></li>
@@ -224,6 +225,70 @@
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">elm</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">elm</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
     <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">elm</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+
+
+<span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) dtypes which cannot type frames of</span>
+<span class="c1">#:    virtual datasets of value references</span>
+<span class="n">NON_VDS_DTYPES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span> <span class="s2">&quot;bool&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`str`) scheme of value references to HDF5 datasets</span>
+<span class="n">H5FILE_SCHEME</span> <span class="o">=</span> <span class="s2">&quot;h5file:&quot;</span>
+
+
+<div class="viewcode-block" id="valueRefVDS">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.WriterConfiguration.valueRefVDS">[docs]</a>
+<span class="k">def</span> <span class="nf">valueRefVDS</span><span class="p">(</span><span class="n">desc</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot; checks if value references of a channel are stored as a virtual</span>
+<span class="sd">    dataset, i.e. if the references are enabled, the value reference</span>
+<span class="sd">    pattern refers to HDF5 files (``h5file://&lt;file&gt;::&lt;dataset&gt;``),</span>
+<span class="sd">    the channel dtype is numeric and the frame shape is known</span>
+
+<span class="sd">    :param desc: channel description with ``value_ref``,</span>
+<span class="sd">                 ``value_ref_pattern``, ``dtype`` and ``shape``</span>
+<span class="sd">    :type desc: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">    :returns: True if the channel is stored as a virtual dataset</span>
+<span class="sd">    :rtype: :obj:`bool`</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">desc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">desc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;value_ref&quot;</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">pattern</span> <span class="o">=</span> <span class="n">desc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">pattern</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">H5FILE_SCHEME</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">desc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="s2">&quot;string&quot;</span><span class="p">))</span> <span class="ow">in</span> <span class="n">NON_VDS_DTYPES</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">shape</span> <span class="o">=</span> <span class="n">desc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">sh</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">sh</span> <span class="ow">in</span> <span class="n">shape</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span> <span class="nf">_optional_item</span><span class="p">(</span><span class="n">elm</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot; provides an optional item of a channel description</span>
+
+<span class="sd">    :param elm: channel description, an object or a dictionary</span>
+<span class="sd">    :type elm: `any`</span>
+<span class="sd">    :param key: item name, e.g. ``value_ref_enabled``</span>
+<span class="sd">    :type key: :obj:`str`</span>
+<span class="sd">    :param default: value of a missing item</span>
+<span class="sd">    :type default: `any`</span>
+<span class="sd">    :returns: item value</span>
+<span class="sd">    :rtype: `any`</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">elm</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">elm</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">elm</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_to_bool</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot; converts a flag, e.g. from a JSON or Tango string, to bool</span>
+
+<span class="sd">    :param value: flag value</span>
+<span class="sd">    :type value: `any`</span>
+<span class="sd">    :returns: flag</span>
+<span class="sd">    :rtype: :obj:`bool`</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;1&quot;</span><span class="p">,</span> <span class="s2">&quot;true&quot;</span><span class="p">,</span> <span class="s2">&quot;yes&quot;</span><span class="p">,</span> <span class="s2">&quot;on&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="WriterConfiguration">
@@ -499,6 +564,7 @@
                 <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_item</span><span class="p">(</span><span class="n">dd</span><span class="p">,</span> <span class="s2">&quot;shape&quot;</span><span class="p">)</span>
                 <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_item</span><span class="p">(</span><span class="n">dd</span><span class="p">,</span> <span class="s2">&quot;dtype&quot;</span><span class="p">)</span>
                 <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;strategy&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;STEP&#39;</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__addValueRef</span><span class="p">(</span><span class="n">mdd</span><span class="p">,</span> <span class="n">dd</span><span class="p">,</span> <span class="n">alias</span><span class="p">)</span>
                 <span class="n">lddict</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">mdd</span><span class="p">)</span>
         <span class="n">fields</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">ky</span><span class="p">,</span> <span class="n">vl</span> <span class="ow">in</span> <span class="n">udata</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -541,6 +607,58 @@
             <span class="s2">&quot;createDynamicComponent&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">jdss</span><span class="p">,</span> <span class="n">jddict</span><span class="p">,</span> <span class="n">jkeys</span><span class="p">])</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span></div>
 
+
+    <span class="k">def</span> <span class="nf">__channelProperties</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides channel properties of the profile</span>
+
+<span class="sd">        :returns: channel properties, e.g. ``value_ref_enabled``</span>
+<span class="sd">                  and ``value_ref_pattern`` by channel aliases</span>
+<span class="sd">        :rtype: :obj:`dict` &lt;:obj:`str`, :obj:`dict`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">props</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conf</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ChannelProperties&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">props</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">props</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">props</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="s2">&quot;ChannelProperties = &#39;</span><span class="si">%s</span><span class="s2">&#39; cannot be decoded&quot;</span> <span class="o">%</span> <span class="n">props</span><span class="p">)</span>
+                <span class="n">props</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">props</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">props</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+
+    <span class="k">def</span> <span class="nf">__addValueRef</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mdd</span><span class="p">,</span> <span class="n">desc</span><span class="p">,</span> <span class="n">alias</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; adds value reference settings of a channel to its description</span>
+<span class="sd">        for the dynamic component, i.e. ``value_ref`` and</span>
+<span class="sd">        ``value_ref_pattern``</span>
+
+<span class="sd">        The settings of the scan channel description take precedence</span>
+<span class="sd">        over the channel properties of the profile.</span>
+
+<span class="sd">        :param mdd: channel description of the dynamic component</span>
+<span class="sd">        :type mdd: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :param desc: channel description of the scan</span>
+<span class="sd">        :type desc: `any`</span>
+<span class="sd">        :param alias: channel alias</span>
+<span class="sd">        :type alias: :obj:`str`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">enabled</span> <span class="o">=</span> <span class="n">_optional_item</span><span class="p">(</span><span class="n">desc</span><span class="p">,</span> <span class="s2">&quot;value_ref_enabled&quot;</span><span class="p">)</span>
+        <span class="n">pattern</span> <span class="o">=</span> <span class="n">_optional_item</span><span class="p">(</span><span class="n">desc</span><span class="p">,</span> <span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">enabled</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">pattern</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">props</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__channelProperties</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">enabled</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">enabled</span> <span class="o">=</span> <span class="p">(</span><span class="n">props</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;value_ref_enabled&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">alias</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">pattern</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">pattern</span> <span class="o">=</span> <span class="p">(</span><span class="n">props</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">alias</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_to_bool</span><span class="p">(</span><span class="n">enabled</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;value_ref&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">pattern</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">valueRefVDS</span><span class="p">(</span><span class="n">mdd</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                <span class="s2">&quot;createDynamicComponent: value references of </span><span class="si">%s</span><span class="s2"> are &quot;</span>
+                <span class="s2">&quot;stored as strings, i.e. not as a virtual dataset of &quot;</span>
+                <span class="s2">&quot;HDF5 frames (pattern: &#39;</span><span class="si">%s</span><span class="s2">&#39;, dtype: </span><span class="si">%s</span><span class="s2">, shape: </span><span class="si">%s</span><span class="s2">)&quot;</span>
+                <span class="o">%</span> <span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">],</span> <span class="n">mdd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dtype&quot;</span><span class="p">),</span>
+                   <span class="n">mdd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">)))</span>
 
 <div class="viewcode-block" id="WriterConfiguration.removeDynamicComponent">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.WriterConfiguration.WriterConfiguration.removeDynamicComponent">[docs]</a>
