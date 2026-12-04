@@ -76,6 +76,67 @@ def _item(elm, key):
     return getattr(elm, key)
 
 
+#: (:obj:`list` <:obj:`str`>) dtypes which cannot type frames of
+#:    virtual datasets of value references
+NON_VDS_DTYPES = ["str", "string", "bool"]
+
+#: (:obj:`str`) scheme of value references to HDF5 datasets
+H5FILE_SCHEME = "h5file:"
+
+
+def valueRefVDS(desc):
+    """ checks if value references of a channel are stored as a virtual
+    dataset, i.e. if the references are enabled, the value reference
+    pattern refers to HDF5 files (``h5file://<file>::<dataset>``),
+    the channel dtype is numeric and the frame shape is known
+
+    :param desc: channel description with ``value_ref``,
+                 ``value_ref_pattern``, ``dtype`` and ``shape``
+    :type desc: :obj:`dict` <:obj:`str`, `any`>
+    :returns: True if the channel is stored as a virtual dataset
+    :rtype: :obj:`bool`
+    """
+    if not isinstance(desc, dict) or not desc.get("value_ref"):
+        return False
+    pattern = desc.get("value_ref_pattern") or ""
+    if not str(pattern).strip().lower().startswith(H5FILE_SCHEME):
+        return False
+    if str(desc.get("dtype", "string")) in NON_VDS_DTYPES:
+        return False
+    shape = desc.get("shape") or []
+    return len(shape) > 0 and all(int(sh) > 0 for sh in shape)
+
+
+def _optional_item(elm, key, default=None):
+    """ provides an optional item of a channel description
+
+    :param elm: channel description, an object or a dictionary
+    :type elm: `any`
+    :param key: item name, e.g. ``value_ref_enabled``
+    :type key: :obj:`str`
+    :param default: value of a missing item
+    :type default: `any`
+    :returns: item value
+    :rtype: `any`
+    """
+    if isinstance(elm, dict):
+        return elm.get(key, default)
+    return getattr(elm, key, default)
+
+
+def _to_bool(value):
+    """ converts a flag, e.g. from a JSON or Tango string, to bool
+
+    :param value: flag value
+    :type value: `any`
+    :returns: flag
+    :rtype: :obj:`bool`
+    """
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on")
+    return bool(value)
+
+
 class WriterConfiguration(object):
 
     """ NXSDataWriter configuration of a selector profile and scan """
@@ -327,6 +388,7 @@ class WriterConfiguration(object):
                 mdd["shape"] = _item(dd, "shape")
                 mdd["dtype"] = _item(dd, "dtype")
                 mdd["strategy"] = 'STEP'
+                self.__addValueRef(mdd, dd, alias)
                 lddict.append(mdd)
         fields = {}
         for ky, vl in udata.items():
@@ -368,6 +430,58 @@ class WriterConfiguration(object):
         self.dynamicCP = self.command(
             "createDynamicComponent", [jdss, jddict, jkeys])
         return self.dynamicCP
+
+    def __channelProperties(self):
+        """ provides channel properties of the profile
+
+        :returns: channel properties, e.g. ``value_ref_enabled``
+                  and ``value_ref_pattern`` by channel aliases
+        :rtype: :obj:`dict` <:obj:`str`, :obj:`dict`>
+        """
+        props = self.conf.get("ChannelProperties", None)
+        if isinstance(props, str):
+            try:
+                props = json.loads(props)
+            except Exception:
+                self.log.warning(
+                    "ChannelProperties = '%s' cannot be decoded" % props)
+                props = None
+        return props if isinstance(props, dict) else {}
+
+    def __addValueRef(self, mdd, desc, alias):
+        """ adds value reference settings of a channel to its description
+        for the dynamic component, i.e. ``value_ref`` and
+        ``value_ref_pattern``
+
+        The settings of the scan channel description take precedence
+        over the channel properties of the profile.
+
+        :param mdd: channel description of the dynamic component
+        :type mdd: :obj:`dict` <:obj:`str`, `any`>
+        :param desc: channel description of the scan
+        :type desc: `any`
+        :param alias: channel alias
+        :type alias: :obj:`str`
+        """
+        enabled = _optional_item(desc, "value_ref_enabled")
+        pattern = _optional_item(desc, "value_ref_pattern")
+        if enabled is None or pattern is None:
+            props = self.__channelProperties()
+            if enabled is None:
+                enabled = (props.get("value_ref_enabled") or {}).get(alias)
+            if pattern is None:
+                pattern = (props.get("value_ref_pattern") or {}).get(alias)
+        if not _to_bool(enabled):
+            return
+        mdd["value_ref"] = True
+        mdd["value_ref_pattern"] = str(pattern or "")
+        if not valueRefVDS(mdd):
+            self.log.info(
+                "createDynamicComponent: value references of %s are "
+                "stored as strings, i.e. not as a virtual dataset of "
+                "HDF5 frames (pattern: '%s', dtype: %s, shape: %s)"
+                % (alias, mdd["value_ref_pattern"], mdd.get("dtype"),
+                   mdd.get("shape")))
 
     def removeDynamicComponent(self):
         """ removes the dynamic component

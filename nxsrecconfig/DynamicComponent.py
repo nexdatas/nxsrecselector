@@ -31,6 +31,7 @@ except Exception:
 
 
 from .Utils import Utils, TangoUtils, PoolUtils
+from .WriterConfiguration import valueRefVDS
 
 
 class DynamicComponent(object):
@@ -252,7 +253,8 @@ class DynamicComponent(object):
         :param definition: definition node
         :type definition: :class:`lxml.etree.Element`
         """
-        special = ["strategy", "dtype", "name", "unit", "shape"]
+        special = ["strategy", "dtype", "name", "unit", "shape",
+                   "value_ref", "value_ref_pattern"]
 
         for dd in self.__stepdsourcesDict:
             defaultpath = self.__defaultpath
@@ -273,9 +275,14 @@ class DynamicComponent(object):
             created.append(alias)
             nxtype = self.__npTn[dd["dtype"]] \
                 if dd["dtype"] in self.__npTn.keys() else 'NX_CHAR'
-            xmlfield = self.__createField(
-                parent, field, nxtype, alias, dd["name"],
-                dd["shape"], strategy=strategy, dstype='CLIENT')
+            if strategy == "STEP" and valueRefVDS(dd):
+                # frames referenced by the channel values
+                xmlfield = self.__createVDS(
+                    parent, field, nxtype, alias, dd["name"], dd["shape"])
+            else:
+                xmlfield = self.__createField(
+                    parent, field, nxtype, alias, dd["name"],
+                    dd["shape"], strategy=strategy, dstype='CLIENT')
             if "unit" in dd:
                 xmlfield.attrib["units"] = str(dd["unit"])
             for ky, vl in dd.items():
@@ -593,6 +600,60 @@ class DynamicComponent(object):
                 dim.attrib["index"] = Utils.tostr(i + 1)
                 dim.attrib["value"] = Utils.tostr(shape[i])
         return field
+
+    @classmethod
+    def __createVDS(cls, parent, fname, nxtype, sname, record, shape=None):
+        """ creates XML node of a virtual dataset of frames referenced
+        by STEP values of a channel, i.e. by ``h5file://<file>::<dataset>``
+
+        :param parent: parent node
+        :type parent: :class:`lxml.etree.Element`
+        :param fname: field name
+        :type fname: :obj:`str`
+        :param nxtype: field NeXus type
+        :type nxtype: :obj:`str`
+        :param sname: data source name
+        :type sname: :obj:`str`
+        :param record: record of the value references
+        :type record: :obj:`str`
+        :param shape: frame shape
+        :type shape: :obj:`list`< :obj:`int`>:
+        :returns: etree xml vds element
+        :rtype dstyp: :class:`lxml.etree.Element`
+        """
+        vds = lxml.etree.Element("vds")
+        parent.append(vds)
+        vds.attrib["type"] = nxtype
+        vds.attrib["name"] = fname
+
+        # the scan dimension and the frame dimensions
+        rank = Utils.tostr(1 + len(shape))
+        dm = lxml.etree.Element("dimensions")
+        vds.append(dm)
+        dm.attrib["rank"] = rank
+
+        # every STEP value maps one frame, i.e. [1, <frame shape>]
+        vmap = lxml.etree.Element("map")
+        vds.append(vmap)
+        mdm = lxml.etree.Element("dimensions")
+        vmap.append(mdm)
+        mdm.attrib["rank"] = rank
+        for i, length in enumerate([1] + list(shape)):
+            dim = lxml.etree.Element("dim")
+            mdm.append(dim)
+            dim.attrib["index"] = Utils.tostr(i + 1)
+            dim.attrib["value"] = Utils.tostr(length)
+        strategynode = lxml.etree.Element("strategy")
+        vmap.append(strategynode)
+        strategynode.attrib["mode"] = "STEP"
+        dsource = lxml.etree.Element("datasource")
+        vmap.append(dsource)
+        dsource.attrib["name"] = sname
+        dsource.attrib["type"] = "CLIENT"
+        rec = lxml.etree.Element("record")
+        dsource.append(rec)
+        rec.attrib["name"] = record
+        return vds
 
     def remove(self, name):
         """ removes dynamic component
