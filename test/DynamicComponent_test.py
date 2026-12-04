@@ -1405,6 +1405,98 @@ class DynamicComponentTest(unittest.TestCase):
 
     # constructor test
     # \brief It tests default settings
+    def test_create_dict_value_ref(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+        h5ref = "h5file:///data/img_{index:05d}.h5::/entry/data/data"
+        header = (
+            '<?xml version=\'1.0\' encoding=\'utf-8\'?>\n'
+            '<definition>\n'
+            '  <group type="NXentry" '
+            'name="$var.entryname#\'scan\'$var.serialno">\n'
+            '    <group type="NXinstrument" name="instrument">\n'
+            '      <group type="NXcollection" name="collection">\n')
+        footer = (
+            '      </group>\n'
+            '    </group>\n'
+            '    <group type="NXdata" name="data">\n'
+            '      <link '
+            'target="/$var.entryname#\'scan\'$var.serialno:NXentry/'
+            'instrument:NXinstrument/collection/ds2" name="ds2"/>\n'
+            '    </group>\n'
+            '  </group>\n'
+            '</definition>\n')
+        vds = (
+            '        <vds type="%s" name="ds2">\n'
+            '          <dimensions rank="%s"/>\n'
+            '          <map>\n'
+            '%s'
+            '            <strategy mode="STEP"/>\n'
+            '            <datasource name="ds2" type="CLIENT">\n'
+            '              <record name="ds2"/>\n'
+            '            </datasource>\n'
+            '          </map>\n'
+            '        </vds>\n')
+        field = (
+            '        <field type="%s" name="ds2">\n'
+            '          <strategy mode="STEP"/>\n'
+            '          <datasource name="ds2" type="CLIENT">\n'
+            '            <record name="ds2"/>\n'
+            '          </datasource>\n%s'
+            '        </field>\n')
+        dims2d = (
+            '          <dimensions rank="2">\n'
+            '            <dim index="1" value="512"/>\n'
+            '            <dim index="2" value="256"/>\n'
+            '          </dimensions>\n')
+
+        dc = DynamicComponent(self._cf.dp)
+        mapdims = (
+            '            <dimensions rank="%s">\n%s'
+            '            </dimensions>\n')
+        mapdim = '              <dim index="%s" value="%s"/>\n'
+
+        # virtual datasets of HDF5 frames, one frame per STEP value
+        for shape, dtype, nxtype in [
+                ([512, 256], "uint16", "NX_UINT16"),
+                ([1024], "float64", "NX_FLOAT64"),
+                ([2, 64, 32], "uint32", "NX_UINT32")]:
+            dc.setStepDictDSources([{
+                "name": "ds2", "shape": shape, "dtype": dtype,
+                "value_ref": True, "value_ref_pattern": h5ref}])
+            cpname = dc.create()
+            comp = self._cf.dp.Components([cpname])[0]
+            rank = len(shape) + 1
+            mdims = mapdims % (rank, "".join(
+                mapdim % (i + 1, ln) for i, ln in enumerate([1] + shape)))
+            self.assertEqual(
+                header + vds % (nxtype, rank, mdims) + footer, comp)
+            self.assertTrue("value_ref" not in comp)
+
+        # value references stored as strings or values
+        for desc in [
+                {"value_ref": True, "value_ref_pattern": "file:///a.tif"},
+                {"value_ref": True, "value_ref_pattern": ""},
+                {"value_ref": False, "value_ref_pattern": h5ref},
+                {}]:
+            desc.update({"name": "ds2", "shape": [512, 256],
+                         "dtype": "uint16"})
+            dc.setStepDictDSources([desc])
+            cpname = dc.create()
+            comp = self._cf.dp.Components([cpname])[0]
+            self.assertEqual(
+                header + field % ("NX_UINT16", dims2d) + footer, comp)
+            self.assertTrue("value_ref" not in comp)
+
+        # strings or frames of an unknown shape
+        for dtype, nxtype in [("string", "NX_CHAR"), ("uint16", "NX_UINT16")]:
+            dc.setStepDictDSources([{
+                "name": "ds2", "shape": [], "dtype": dtype,
+                "value_ref": True, "value_ref_pattern": h5ref}])
+            cpname = dc.create()
+            comp = self._cf.dp.Components([cpname])[0]
+            self.assertEqual(header + field % (nxtype, "") + footer, comp)
+
     def test_create_dict_shapetype(self):
         fun = sys._getframe().f_code.co_name
         print("Run: %s.%s() " % (self.__class__.__name__, fun))

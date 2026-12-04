@@ -25,7 +25,7 @@ import unittest
 import numpy
 
 from nxsrecconfig.WriterConfiguration import (
-    WriterConfiguration, NumpyEncoder)
+    WriterConfiguration, NumpyEncoder, valueRefVDS)
 
 
 class Desc(object):
@@ -374,6 +374,127 @@ class WriterConfigurationTest(unittest.TestCase):
         dcp = [c for c in selector.calls
                if c[0] == "createDynamicComponent"][0][1]
         self.assertEqual(sorted(json.loads(dcp[0])), ["exp_c02", "mot01"])
+
+
+class ValueRefTest(unittest.TestCase):
+    """ value references of channels in dynamic components (#144) """
+
+    H5REF = "h5file:///data/{scan}/img_{index:05d}.h5::/entry/data/data"
+
+    def channels(self, profile=None, desc=None, log=None):
+        """ creates the writer configuration of one 2D channel
+
+        :returns: channel description passed to the dynamic component
+        """
+        selector = FakeSelector(components=[], cpsources={})
+        conf = {"ComponentsFromMntGrp": False, "DynamicComponents": True,
+                "ConfigVariables": "{}"}
+        conf.update(profile or {})
+        wc = WriterConfiguration(
+            selector, conf, {}, log or Log(),
+            getalias=lambda name: name.split("/")[-1])
+        if desc is None:
+            desc = Desc("lima/image", [512, 256], "uint16")
+        wc.create({"datadesc": [desc]}, {})
+        dcp = [c for c in selector.calls
+               if c[0] == "createDynamicComponent"][0][1]
+        return json.loads(dcp[1])[0]
+
+    def test_value_ref_vds(self):
+        cases = [
+            ({"value_ref": True, "value_ref_pattern": self.H5REF,
+              "dtype": "uint16", "shape": [512, 256]}, True),
+            ({"value_ref": True, "value_ref_pattern": " H5FILE://a.h5::/d",
+              "dtype": "float64", "shape": [1024]}, True),
+            ({"value_ref": True, "value_ref_pattern": "file:///a.tiff",
+              "dtype": "uint16", "shape": [512, 256]}, False),
+            ({"value_ref": True, "value_ref_pattern": "",
+              "dtype": "uint16", "shape": [512, 256]}, False),
+            ({"value_ref": True, "value_ref_pattern": self.H5REF,
+              "dtype": "string", "shape": [512, 256]}, False),
+            ({"value_ref": True, "value_ref_pattern": self.H5REF,
+              "dtype": "str", "shape": [512, 256]}, False),
+            # frames of an unknown shape
+            ({"value_ref": True, "value_ref_pattern": self.H5REF,
+              "dtype": "uint16", "shape": []}, False),
+            ({"value_ref": True, "value_ref_pattern": self.H5REF,
+              "dtype": "uint16"}, False),
+            ({"value_ref": True, "value_ref_pattern": self.H5REF,
+              "dtype": "uint16", "shape": [0, 256]}, False),
+            ({"value_ref": False, "value_ref_pattern": self.H5REF,
+              "dtype": "uint16", "shape": [512, 256]}, False),
+            ({"value_ref_pattern": self.H5REF, "dtype": "uint16",
+              "shape": [512, 256]}, False),
+            (None, False),
+        ]
+        for desc, vds in cases:
+            self.assertEqual(valueRefVDS(desc), vds, desc)
+
+    def test_channel_description(self):
+        desc = Desc("lima/image", [512, 256], "uint16")
+        desc.value_ref_enabled = True
+        desc.value_ref_pattern = self.H5REF
+        log = Log()
+        ch = self.channels(desc=desc, log=log)
+        self.assertEqual(ch["value_ref"], True)
+        self.assertEqual(ch["value_ref_pattern"], self.H5REF)
+        self.assertEqual(ch["shape"], [512, 256])
+        self.assertTrue(valueRefVDS(ch))
+        self.assertFalse(any("value references" in m
+                             for (k, m) in log.messages))
+
+    def test_profile_channel_properties(self):
+        props = json.dumps({"value_ref_enabled": {"image": "True"},
+                            "value_ref_pattern": {"image": self.H5REF}})
+        ch = self.channels({"ChannelProperties": props})
+        self.assertEqual(ch["value_ref"], True)
+        self.assertEqual(ch["value_ref_pattern"], self.H5REF)
+        self.assertTrue(valueRefVDS(ch))
+
+        # other channels and disabled references
+        props = json.dumps({"value_ref_enabled": {"other": True,
+                                                  "image": "False"},
+                            "value_ref_pattern": {"image": self.H5REF}})
+        ch = self.channels({"ChannelProperties": props})
+        self.assertTrue("value_ref" not in ch)
+        self.assertTrue("value_ref_pattern" not in ch)
+
+    def test_channel_description_precedence(self):
+        props = json.dumps({"value_ref_enabled": {"image": True},
+                            "value_ref_pattern": {"image": "file:///a"}})
+        desc = Desc("lima/image", [512, 256], "uint16")
+        desc.value_ref_enabled = False
+        ch = self.channels({"ChannelProperties": props}, desc)
+        self.assertTrue("value_ref" not in ch)
+
+        desc.value_ref_enabled = True
+        desc.value_ref_pattern = self.H5REF
+        ch = self.channels({"ChannelProperties": props}, desc)
+        self.assertEqual(ch["value_ref_pattern"], self.H5REF)
+
+        # the pattern of the profile when the scan does not provide it
+        desc = Desc("lima/image", [512, 256], "uint16")
+        desc.value_ref_enabled = True
+        ch = self.channels({"ChannelProperties": props}, desc)
+        self.assertEqual(ch["value_ref_pattern"], "file:///a")
+
+    def test_string_references(self):
+        props = json.dumps({"value_ref_enabled": {"image": True},
+                            "value_ref_pattern": {"image": "file:///a.tif"}})
+        log = Log()
+        ch = self.channels({"ChannelProperties": props}, log=log)
+        self.assertEqual(ch["value_ref"], True)
+        self.assertFalse(valueRefVDS(ch))
+        infos = [m for (k, m) in log.messages
+                 if k == "info" and "value references" in m]
+        self.assertEqual(len(infos), 1)
+        self.assertTrue("image" in infos[0] and "strings" in infos[0])
+
+    def test_without_value_refs(self):
+        ch = self.channels()
+        self.assertTrue("value_ref" not in ch)
+        ch = self.channels({"ChannelProperties": "not json"})
+        self.assertTrue("value_ref" not in ch)
 
 
 if __name__ == '__main__':
