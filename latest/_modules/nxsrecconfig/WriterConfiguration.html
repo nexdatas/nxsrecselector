@@ -229,7 +229,20 @@
 
 <span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) dtypes which cannot type frames of</span>
 <span class="c1">#:    virtual datasets of value references</span>
-<span class="n">NON_VDS_DTYPES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span> <span class="s2">&quot;bool&quot;</span><span class="p">]</span>
+<span class="n">NON_VDS_DTYPES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span> <span class="s2">&quot;bool&quot;</span><span class="p">,</span> <span class="s2">&quot;encoded&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) dtypes of value references, i.e. of strings</span>
+<span class="n">STRING_DTYPES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="s2">&quot;string&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`dict` &lt;:class:`tango.CmdArgType`, :obj:`str`&gt;)</span>
+<span class="c1">#:    map of Tango:Numpy types</span>
+<span class="n">TANGO_DTYPES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">tango</span><span class="o">.</span><span class="n">DevLong64</span><span class="p">:</span> <span class="s2">&quot;int64&quot;</span><span class="p">,</span> <span class="n">tango</span><span class="o">.</span><span class="n">DevLong</span><span class="p">:</span> <span class="s2">&quot;int32&quot;</span><span class="p">,</span>
+    <span class="n">tango</span><span class="o">.</span><span class="n">DevShort</span><span class="p">:</span> <span class="s2">&quot;int16&quot;</span><span class="p">,</span> <span class="n">tango</span><span class="o">.</span><span class="n">DevUChar</span><span class="p">:</span> <span class="s2">&quot;uint8&quot;</span><span class="p">,</span>
+    <span class="n">tango</span><span class="o">.</span><span class="n">DevULong64</span><span class="p">:</span> <span class="s2">&quot;uint64&quot;</span><span class="p">,</span> <span class="n">tango</span><span class="o">.</span><span class="n">DevULong</span><span class="p">:</span> <span class="s2">&quot;uint32&quot;</span><span class="p">,</span>
+    <span class="n">tango</span><span class="o">.</span><span class="n">DevUShort</span><span class="p">:</span> <span class="s2">&quot;uint16&quot;</span><span class="p">,</span> <span class="n">tango</span><span class="o">.</span><span class="n">DevDouble</span><span class="p">:</span> <span class="s2">&quot;float64&quot;</span><span class="p">,</span>
+    <span class="n">tango</span><span class="o">.</span><span class="n">DevFloat</span><span class="p">:</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">tango</span><span class="o">.</span><span class="n">DevString</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
+    <span class="n">tango</span><span class="o">.</span><span class="n">DevBoolean</span><span class="p">:</span> <span class="s2">&quot;bool&quot;</span><span class="p">,</span> <span class="n">tango</span><span class="o">.</span><span class="n">DevEncoded</span><span class="p">:</span> <span class="s2">&quot;encoded&quot;</span><span class="p">}</span>
 
 <span class="c1">#: (:obj:`str`) scheme of value references to HDF5 datasets</span>
 <span class="n">H5FILE_SCHEME</span> <span class="o">=</span> <span class="s2">&quot;h5file:&quot;</span>
@@ -258,6 +271,27 @@
         <span class="k">return</span> <span class="kc">False</span>
     <span class="n">shape</span> <span class="o">=</span> <span class="n">desc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">sh</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">sh</span> <span class="ow">in</span> <span class="n">shape</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="channelValueDType">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.WriterConfiguration.channelValueDType">[docs]</a>
+<span class="k">def</span> <span class="nf">channelValueDType</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot; provides the dtype of the Value attribute of a channel, i.e. of</span>
+<span class="sd">    its frames when the channel reports value references</span>
+
+<span class="sd">    Only the attribute configuration is read, not the frame itself.</span>
+
+<span class="sd">    :param name: channel device name, e.g. ``tango://&lt;host&gt;:&lt;port&gt;/&lt;dev&gt;``</span>
+<span class="sd">    :type name: :obj:`str`</span>
+<span class="sd">    :returns: numpy dtype name or None if it is not known</span>
+<span class="sd">    :rtype: :obj:`str`</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">cnf</span> <span class="o">=</span> <span class="n">tango</span><span class="o">.</span><span class="n">AttributeProxy</span><span class="p">(</span><span class="s2">&quot;</span><span class="si">%s</span><span class="s2">/Value&quot;</span> <span class="o">%</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">get_config</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">TANGO_DTYPES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cnf</span><span class="o">.</span><span class="n">data_type</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
 
 
 
@@ -300,7 +334,7 @@
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">selector</span><span class="p">,</span> <span class="n">conf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">variables</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                  <span class="n">getalias</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">moveables</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">oddmntgrp</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                  <span class="n">cacheprefix</span><span class="o">=</span><span class="s2">&quot;__configuration_&quot;</span><span class="p">,</span>
-                 <span class="n">dynamiccp</span><span class="o">=</span><span class="s2">&quot;__dynamic_component__&quot;</span><span class="p">):</span>
+                 <span class="n">dynamiccp</span><span class="o">=</span><span class="s2">&quot;__dynamic_component__&quot;</span><span class="p">,</span> <span class="n">valuerefvds</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; constructor</span>
 
 <span class="sd">        :param selector: NXSRecSelector device proxy or</span>
@@ -326,6 +360,13 @@
 <span class="sd">        :type cacheprefix: :obj:`str`</span>
 <span class="sd">        :param dynamiccp: initial dynamic component name</span>
 <span class="sd">        :type dynamiccp: :obj:`str`</span>
+<span class="sd">        :param valuerefvds: store value references of channels to HDF5</span>
+<span class="sd">                            frames as virtual datasets of the frames.</span>
+<span class="sd">                            Otherwise, e.g. for scans published in</span>
+<span class="sd">                            blissdata streams, the channels are fields</span>
+<span class="sd">                            of the frames and their writer creates</span>
+<span class="sd">                            the virtual datasets.</span>
+<span class="sd">        :type valuerefvds: :obj:`bool`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="c1">#: (:class:`tango.DeviceProxy` or `any`) selector</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">selector</span> <span class="o">=</span> <span class="n">selector</span>
@@ -345,6 +386,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">cacheprefix</span> <span class="o">=</span> <span class="n">cacheprefix</span>
         <span class="c1">#: (:obj:`str`) dynamic component name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span> <span class="o">=</span> <span class="n">dynamiccp</span>
+        <span class="c1">#: (:obj:`bool`) store value references of channels to HDF5</span>
+        <span class="c1">#:     frames as virtual datasets</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">valuerefvds</span> <span class="o">=</span> <span class="n">valuerefvds</span>
         <span class="c1">#: (:obj:`dict` &lt;:obj:`str`, :obj:`str`&gt;) device aliases</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">deviceAliases</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="c1">#: (:obj:`dict` &lt;:obj:`str`, `None`&gt;) dynamic datasources</span>
@@ -652,13 +696,50 @@
             <span class="k">return</span>
         <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;value_ref&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">pattern</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">valueRefVDS</span><span class="p">(</span><span class="n">mdd</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">mdd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dtype&quot;</span><span class="p">))</span> <span class="ow">in</span> <span class="n">STRING_DTYPES</span><span class="p">:</span>
+            <span class="c1"># sardana reports the dtype of the ValueRef attribute,</span>
+            <span class="c1"># i.e. a string, if the measurement group does not store</span>
+            <span class="c1"># the dtype of the channel</span>
+            <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__frameDType</span><span class="p">(</span><span class="n">mdd</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">valueRefVDS</span><span class="p">(</span><span class="n">mdd</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">valuerefvds</span><span class="p">:</span>
+                <span class="c1"># a field of frames, e.g. a blissdata stream of</span>
+                <span class="c1"># references, which its writer stores as a virtual dataset</span>
+                <span class="n">mdd</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;value_ref&quot;</span><span class="p">)</span>
+                <span class="n">mdd</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
                 <span class="s2">&quot;createDynamicComponent: value references of </span><span class="si">%s</span><span class="s2"> are &quot;</span>
                 <span class="s2">&quot;stored as strings, i.e. not as a virtual dataset of &quot;</span>
                 <span class="s2">&quot;HDF5 frames (pattern: &#39;</span><span class="si">%s</span><span class="s2">&#39;, dtype: </span><span class="si">%s</span><span class="s2">, shape: </span><span class="si">%s</span><span class="s2">)&quot;</span>
                 <span class="o">%</span> <span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">],</span> <span class="n">mdd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dtype&quot;</span><span class="p">),</span>
                    <span class="n">mdd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">)))</span>
+            <span class="c1"># one reference string per scan point instead of a frame</span>
+            <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;string&quot;</span>
+
+    <span class="k">def</span> <span class="nf">__frameDType</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mdd</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides the dtype of frames referenced by channel values</span>
+<span class="sd">        from the Value attribute of the channel, if the references</span>
+<span class="sd">        could be stored as a virtual dataset</span>
+
+<span class="sd">        :param mdd: channel description of the dynamic component</span>
+<span class="sd">        :type mdd: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :returns: numpy dtype name of frames or the channel dtype</span>
+<span class="sd">        :rtype: :obj:`str`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">dtype</span> <span class="o">=</span> <span class="n">mdd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dtype&quot;</span><span class="p">)</span>
+        <span class="n">vds</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">mdd</span><span class="p">)</span>
+        <span class="n">vds</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;float64&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">valueRefVDS</span><span class="p">(</span><span class="n">vds</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">dtype</span>
+        <span class="n">fdtype</span> <span class="o">=</span> <span class="n">channelValueDType</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="n">fdtype</span> <span class="ow">and</span> <span class="n">fdtype</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">NON_VDS_DTYPES</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                <span class="s2">&quot;createDynamicComponent: frames of </span><span class="si">%s</span><span class="s2"> are of </span><span class="si">%s</span><span class="s2"> &quot;</span>
+                <span class="s2">&quot;(from its Value attribute)&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">fdtype</span><span class="p">))</span>
+            <span class="k">return</span> <span class="n">fdtype</span>
+        <span class="k">return</span> <span class="n">dtype</span>
 
 <div class="viewcode-block" id="WriterConfiguration.removeDynamicComponent">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.WriterConfiguration.WriterConfiguration.removeDynamicComponent">[docs]</a>
