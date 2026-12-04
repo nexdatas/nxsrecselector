@@ -1,6 +1,7 @@
 2026-12-04 Jan Kotanski <jankotan@gmail.com>
 	* store value references of channels to HDF5 frames (h5file://<file>::<dataset>) as virtual datasets in dynamic components, i.e. with value_ref_enabled, a numeric dtype and a frame shape (#144)
 	* take the dtype of referenced frames from the Value attribute of the channel when sardana reports the string dtype of its ValueRef attribute (#144)
+	* store value references which are not virtual datasets as one string per scan point instead of a frame of strings (#144)
 	* tagged as v4.17.0
 
 2026-12-01 Jan Kotanski <jankotan@gmail.com>

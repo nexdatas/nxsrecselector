@@ -518,6 +518,9 @@ class WriterConfiguration(object):
                 "HDF5 frames (pattern: '%s', dtype: %s, shape: %s)"
                 % (alias, mdd["value_ref_pattern"], mdd.get("dtype"),
                    mdd.get("shape")))
+            # one reference string per scan point instead of a frame
+            mdd["shape"] = []
+            mdd["dtype"] = "string"
 
     def __frameDType(self, mdd):
         """ provides the dtype of frames referenced by channel values

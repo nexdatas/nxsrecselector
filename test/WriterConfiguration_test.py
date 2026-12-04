@@ -486,6 +486,9 @@ class ValueRefTest(unittest.TestCase):
         ch = self.channels({"ChannelProperties": props}, log=log)
         self.assertEqual(ch["value_ref"], True)
         self.assertFalse(valueRefVDS(ch))
+        # one reference string per scan point, not a frame of strings
+        self.assertEqual(ch["shape"], [])
+        self.assertEqual(ch["dtype"], "string")
         infos = [m for (k, m) in log.messages
                  if k == "info" and "value references" in m]
         self.assertEqual(len(infos), 1)
@@ -527,7 +530,8 @@ class ValueRefTest(unittest.TestCase):
                                  "value_ref_pattern": {"image": pattern}})
                 desc = Desc("lima/image", shape, "str")
                 ch = self.channels({"ChannelProperties": pr}, desc)
-                self.assertEqual(ch["dtype"], "str")
+                self.assertEqual(ch["dtype"], "string")
+                self.assertEqual(ch["shape"], [])
                 self.assertFalse(valueRefVDS(ch))
             self.assertEqual(names, [])
 
@@ -551,7 +555,8 @@ class ValueRefTest(unittest.TestCase):
                 ch = self.channels({"ChannelProperties": props}, desc, log)
             finally:
                 WCModule.channelValueDType = original
-            self.assertEqual(ch["dtype"], "str")
+            self.assertEqual(ch["dtype"], "string")
+            self.assertEqual(ch["shape"], [])
             self.assertFalse(valueRefVDS(ch))
             self.assertTrue(any("stored as strings" in m
                                 for (k, m) in log.messages))
