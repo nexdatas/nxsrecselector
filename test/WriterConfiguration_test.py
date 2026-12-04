@@ -24,8 +24,9 @@ import unittest
 
 import numpy
 
+import nxsrecconfig.WriterConfiguration as WCModule
 from nxsrecconfig.WriterConfiguration import (
-    WriterConfiguration, NumpyEncoder, valueRefVDS)
+    WriterConfiguration, NumpyEncoder, valueRefVDS, channelValueDType)
 
 
 class Desc(object):
@@ -489,6 +490,75 @@ class ValueRefTest(unittest.TestCase):
                  if k == "info" and "value references" in m]
         self.assertEqual(len(infos), 1)
         self.assertTrue("image" in infos[0] and "strings" in infos[0])
+
+    def test_frame_dtype_from_value_attribute(self):
+        """ sardana reports the ValueRef dtype, i.e. str, when the
+        measurement group does not store the channel dtype """
+        names = []
+
+        def value_dtype(name):
+            names.append(name)
+            return "uint16"
+
+        props = json.dumps({"value_ref_enabled": {"image": True},
+                            "value_ref_pattern": {"image": self.H5REF}})
+        original = WCModule.channelValueDType
+        WCModule.channelValueDType = value_dtype
+        try:
+            for dtype in ["str", "string"]:
+                names[:] = []
+                desc = Desc("tango://h:10000/lima/image", [512, 256], dtype)
+                ch = self.channels({"ChannelProperties": props}, desc)
+                self.assertEqual(ch["dtype"], "uint16")
+                self.assertTrue(valueRefVDS(ch))
+                self.assertEqual(names, ["tango://h:10000/lima/image"])
+
+            # a numeric dtype of the scan is kept
+            names[:] = []
+            desc = Desc("lima/image", [512, 256], "int32")
+            ch = self.channels({"ChannelProperties": props}, desc)
+            self.assertEqual(ch["dtype"], "int32")
+            self.assertEqual(names, [])
+
+            # no lookup for string references or unknown shapes
+            for pattern, shape in [("file:///a.tif", [512, 256]),
+                                   (self.H5REF, [])]:
+                pr = json.dumps({"value_ref_enabled": {"image": True},
+                                 "value_ref_pattern": {"image": pattern}})
+                desc = Desc("lima/image", shape, "str")
+                ch = self.channels({"ChannelProperties": pr}, desc)
+                self.assertEqual(ch["dtype"], "str")
+                self.assertFalse(valueRefVDS(ch))
+            self.assertEqual(names, [])
+
+            # no lookup without value references
+            desc = Desc("lima/image", [512, 256], "str")
+            ch = self.channels(desc=desc)
+            self.assertEqual(ch["dtype"], "str")
+            self.assertEqual(names, [])
+        finally:
+            WCModule.channelValueDType = original
+
+    def test_frame_dtype_unknown(self):
+        props = json.dumps({"value_ref_enabled": {"image": True},
+                            "value_ref_pattern": {"image": self.H5REF}})
+        for fdtype in [None, "string", "encoded"]:
+            original = WCModule.channelValueDType
+            WCModule.channelValueDType = lambda name: fdtype
+            try:
+                log = Log()
+                desc = Desc("lima/image", [512, 256], "str")
+                ch = self.channels({"ChannelProperties": props}, desc, log)
+            finally:
+                WCModule.channelValueDType = original
+            self.assertEqual(ch["dtype"], "str")
+            self.assertFalse(valueRefVDS(ch))
+            self.assertTrue(any("stored as strings" in m
+                                for (k, m) in log.messages))
+
+    def test_channel_value_dtype_without_device(self):
+        self.assertEqual(
+            channelValueDType("tango://localhost:1/no/such/device"), None)
 
     def test_without_value_refs(self):
         ch = self.channels()
