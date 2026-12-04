@@ -78,7 +78,20 @@ def _item(elm, key):
 
 #: (:obj:`list` <:obj:`str`>) dtypes which cannot type frames of
 #:    virtual datasets of value references
-NON_VDS_DTYPES = ["str", "string", "bool"]
+NON_VDS_DTYPES = ["str", "string", "bool", "encoded"]
+
+#: (:obj:`list` <:obj:`str`>) dtypes of value references, i.e. of strings
+STRING_DTYPES = ["str", "string"]
+
+#: (:obj:`dict` <:class:`tango.CmdArgType`, :obj:`str`>)
+#:    map of Tango:Numpy types
+TANGO_DTYPES = {
+    tango.DevLong64: "int64", tango.DevLong: "int32",
+    tango.DevShort: "int16", tango.DevUChar: "uint8",
+    tango.DevULong64: "uint64", tango.DevULong: "uint32",
+    tango.DevUShort: "uint16", tango.DevDouble: "float64",
+    tango.DevFloat: "float32", tango.DevString: "string",
+    tango.DevBoolean: "bool", tango.DevEncoded: "encoded"}
 
 #: (:obj:`str`) scheme of value references to HDF5 datasets
 H5FILE_SCHEME = "h5file:"
@@ -105,6 +118,24 @@ def valueRefVDS(desc):
         return False
     shape = desc.get("shape") or []
     return len(shape) > 0 and all(int(sh) > 0 for sh in shape)
+
+
+def channelValueDType(name):
+    """ provides the dtype of the Value attribute of a channel, i.e. of
+    its frames when the channel reports value references
+
+    Only the attribute configuration is read, not the frame itself.
+
+    :param name: channel device name, e.g. ``tango://<host>:<port>/<dev>``
+    :type name: :obj:`str`
+    :returns: numpy dtype name or None if it is not known
+    :rtype: :obj:`str`
+    """
+    try:
+        cnf = tango.AttributeProxy("%s/Value" % name).get_config()
+        return TANGO_DTYPES.get(cnf.data_type, None)
+    except Exception:
+        return None
 
 
 def _optional_item(elm, key, default=None):
@@ -144,7 +175,7 @@ class WriterConfiguration(object):
     def __init__(self, selector, conf=None, variables=None, log=None,
                  getalias=None, moveables=None, oddmntgrp=False,
                  cacheprefix="__configuration_",
-                 dynamiccp="__dynamic_component__"):
+                 dynamiccp="__dynamic_component__", valuerefvds=True):
         """ constructor
 
         :param selector: NXSRecSelector device proxy or
@@ -170,6 +201,13 @@ class WriterConfiguration(object):
         :type cacheprefix: :obj:`str`
         :param dynamiccp: initial dynamic component name
         :type dynamiccp: :obj:`str`
+        :param valuerefvds: store value references of channels to HDF5
+                            frames as virtual datasets of the frames.
+                            Otherwise, e.g. for scans published in
+                            blissdata streams, the channels are fields
+                            of the frames and their writer creates
+                            the virtual datasets.
+        :type valuerefvds: :obj:`bool`
         """
         #: (:class:`tango.DeviceProxy` or `any`) selector
         self.selector = selector
@@ -189,6 +227,9 @@ class WriterConfiguration(object):
         self.cacheprefix = cacheprefix
         #: (:obj:`str`) dynamic component name
         self.dynamicCP = dynamiccp
+        #: (:obj:`bool`) store value references of channels to HDF5
+        #:     frames as virtual datasets
+        self.valuerefvds = valuerefvds
         #: (:obj:`dict` <:obj:`str`, :obj:`str`>) device aliases
         self.deviceAliases = {}
         #: (:obj:`dict` <:obj:`str`, `None`>) dynamic datasources
@@ -475,13 +516,50 @@ class WriterConfiguration(object):
             return
         mdd["value_ref"] = True
         mdd["value_ref_pattern"] = str(pattern or "")
-        if not valueRefVDS(mdd):
+        if str(mdd.get("dtype")) in STRING_DTYPES:
+            # sardana reports the dtype of the ValueRef attribute,
+            # i.e. a string, if the measurement group does not store
+            # the dtype of the channel
+            mdd["dtype"] = self.__frameDType(mdd)
+        if valueRefVDS(mdd):
+            if not self.valuerefvds:
+                # a field of frames, e.g. a blissdata stream of
+                # references, which its writer stores as a virtual dataset
+                mdd.pop("value_ref")
+                mdd.pop("value_ref_pattern")
+        else:
             self.log.info(
                 "createDynamicComponent: value references of %s are "
                 "stored as strings, i.e. not as a virtual dataset of "
                 "HDF5 frames (pattern: '%s', dtype: %s, shape: %s)"
                 % (alias, mdd["value_ref_pattern"], mdd.get("dtype"),
                    mdd.get("shape")))
+            # one reference string per scan point instead of a frame
+            mdd["shape"] = []
+            mdd["dtype"] = "string"
+
+    def __frameDType(self, mdd):
+        """ provides the dtype of frames referenced by channel values
+        from the Value attribute of the channel, if the references
+        could be stored as a virtual dataset
+
+        :param mdd: channel description of the dynamic component
+        :type mdd: :obj:`dict` <:obj:`str`, `any`>
+        :returns: numpy dtype name of frames or the channel dtype
+        :rtype: :obj:`str`
+        """
+        dtype = mdd.get("dtype")
+        vds = dict(mdd)
+        vds["dtype"] = "float64"
+        if not valueRefVDS(vds):
+            return dtype
+        fdtype = channelValueDType(str(mdd["name"]))
+        if fdtype and fdtype not in NON_VDS_DTYPES:
+            self.log.debug(
+                "createDynamicComponent: frames of %s are of %s "
+                "(from its Value attribute)" % (mdd["name"], fdtype))
+            return fdtype
+        return dtype
 
     def removeDynamicComponent(self):
         """ removes the dynamic component
