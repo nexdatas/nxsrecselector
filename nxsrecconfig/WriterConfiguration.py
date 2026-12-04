@@ -175,7 +175,7 @@ class WriterConfiguration(object):
     def __init__(self, selector, conf=None, variables=None, log=None,
                  getalias=None, moveables=None, oddmntgrp=False,
                  cacheprefix="__configuration_",
-                 dynamiccp="__dynamic_component__"):
+                 dynamiccp="__dynamic_component__", valuerefvds=True):
         """ constructor
 
         :param selector: NXSRecSelector device proxy or
@@ -201,6 +201,13 @@ class WriterConfiguration(object):
         :type cacheprefix: :obj:`str`
         :param dynamiccp: initial dynamic component name
         :type dynamiccp: :obj:`str`
+        :param valuerefvds: store value references of channels to HDF5
+                            frames as virtual datasets of the frames.
+                            Otherwise, e.g. for scans published in
+                            blissdata streams, the channels are fields
+                            of the frames and their writer creates
+                            the virtual datasets.
+        :type valuerefvds: :obj:`bool`
         """
         #: (:class:`tango.DeviceProxy` or `any`) selector
         self.selector = selector
@@ -220,6 +227,9 @@ class WriterConfiguration(object):
         self.cacheprefix = cacheprefix
         #: (:obj:`str`) dynamic component name
         self.dynamicCP = dynamiccp
+        #: (:obj:`bool`) store value references of channels to HDF5
+        #:     frames as virtual datasets
+        self.valuerefvds = valuerefvds
         #: (:obj:`dict` <:obj:`str`, :obj:`str`>) device aliases
         self.deviceAliases = {}
         #: (:obj:`dict` <:obj:`str`, `None`>) dynamic datasources
@@ -511,7 +521,13 @@ class WriterConfiguration(object):
             # i.e. a string, if the measurement group does not store
             # the dtype of the channel
             mdd["dtype"] = self.__frameDType(mdd)
-        if not valueRefVDS(mdd):
+        if valueRefVDS(mdd):
+            if not self.valuerefvds:
+                # a field of frames, e.g. a blissdata stream of
+                # references, which its writer stores as a virtual dataset
+                mdd.pop("value_ref")
+                mdd.pop("value_ref_pattern")
+        else:
             self.log.info(
                 "createDynamicComponent: value references of %s are "
                 "stored as strings, i.e. not as a virtual dataset of "
