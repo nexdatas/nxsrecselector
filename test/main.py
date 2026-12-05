@@ -67,6 +67,7 @@ import Converter2to3_test
 import StreamSet_test
 import Backends_test
 import WriterConfiguration_test
+import TangoHosts_test
 import BlissScanMeta_test
 import BlissBackend_test
 
@@ -141,6 +142,8 @@ def main():
     basicsuite.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(
             WriterConfiguration_test))
+    basicsuite.addTests(
+        unittest.defaultTestLoader.loadTestsFromModule(TangoHosts_test))
     basicsuite.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(
             BlissScanMeta_test))
