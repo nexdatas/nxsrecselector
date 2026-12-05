@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.ScanBackend &#8212; nxsrecconfig 4.17.0 documentation</title>
+    <title>nxsrecconfig.ScanBackend &#8212; nxsrecconfig 4.18.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=1ca48c26"></script>
+    <script src="../../_static/documentation_options.js?v=aab723a2"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.17</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.18</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.0/index.html">v4.16.0</a></li>
@@ -175,6 +176,9 @@
 <span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="n">Utils</span><span class="p">,</span> <span class="n">TangoUtils</span>
 <span class="kn">from</span> <span class="nn">.Describer</span> <span class="kn">import</span> <span class="n">Describer</span>
 <span class="kn">from</span> <span class="nn">.CheckerThread</span> <span class="kn">import</span> <span class="n">CheckerThread</span><span class="p">,</span> <span class="n">TangoDSItem</span><span class="p">,</span> <span class="n">CheckerItem</span>
+<span class="kn">from</span> <span class="nn">.TangoHosts</span> <span class="kn">import</span> <span class="p">(</span>
+    <span class="n">TANGO_HOST_TIMEOUT</span><span class="p">,</span> <span class="n">deviceTangoHost</span><span class="p">,</span> <span class="n">defaultTangoHosts</span><span class="p">,</span>
+    <span class="n">unreachableTangoHosts</span><span class="p">)</span>
 
 <span class="kn">import</span> <span class="nn">queue</span> <span class="k">as</span> <span class="nn">Queue</span>
 
@@ -229,6 +233,13 @@
             <span class="s2">&quot;MntGrp&quot;</span><span class="p">,</span>
             <span class="s2">&quot;ScanDir&quot;</span>
         <span class="p">]</span>
+
+        <span class="c1">#: (:obj:`float`) timeout of probing other tango hosts before</span>
+        <span class="c1">#:    their devices are checked in seconds, 0 switches it off</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tangoHostTimeout</span> <span class="o">=</span> <span class="n">TANGO_HOST_TIMEOUT</span>
+
+        <span class="c1">#: (:obj:`list` &lt; (:obj:`str`, :obj:`int`) &gt;) default tango hosts</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__defaultTangoHosts</span> <span class="o">=</span> <span class="kc">None</span>
 
         <span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) tango datasources off states</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">tangoSourceErrorStates</span> <span class="o">=</span> <span class="p">[</span>
@@ -812,13 +823,14 @@
              <span class="k">if</span> <span class="n">datasourcegroup</span><span class="p">[</span><span class="n">ds</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span><span class="p">],</span>
             <span class="n">channels</span><span class="p">,</span> <span class="n">nonexisting</span><span class="p">)</span>
 
+        <span class="n">reachable</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipUnreachableTangoHosts</span><span class="p">(</span><span class="n">toCheck</span><span class="p">)</span>
         <span class="n">cqueue</span> <span class="o">=</span> <span class="n">Queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">checkeritem</span> <span class="ow">in</span> <span class="n">toCheck</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">checkeritem</span> <span class="ow">in</span> <span class="n">reachable</span><span class="p">:</span>
             <span class="n">cqueue</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">checkeritem</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_numberOfThreads</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_numberOfThreads</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">toCheck</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_numberOfThreads</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">reachable</span><span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_numberOfThreads</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">toCheck</span><span class="p">))):</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_numberOfThreads</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">reachable</span><span class="p">))):</span>
             <span class="n">thd</span> <span class="o">=</span> <span class="n">CheckerThread</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">cqueue</span><span class="p">)</span>
             <span class="n">thd</span><span class="o">.</span><span class="n">tangoSourceErrorStates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tangoSourceErrorStates</span>
             <span class="n">thd</span><span class="o">.</span><span class="n">tangoSourceWarningStates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tangoSourceWarningStates</span>
@@ -838,6 +850,50 @@
                            <span class="n">channelerrors</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">componentgroup</span><span class="p">),</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">datasourcegroup</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ScanBackend.skipUnreachableTangoHosts">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.ScanBackend.ScanBackend.skipUnreachableTangoHosts">[docs]</a>
+    <span class="k">def</span> <span class="nf">skipUnreachableTangoHosts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">toCheck</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; marks checker items with devices of other tango hosts which</span>
+<span class="sd">        do not respond, so DeviceProxy objects of their devices are not</span>
+<span class="sd">        created, see cppTango#1662</span>
+
+<span class="sd">        :param toCheck: checker items</span>
+<span class="sd">        :type toCheck: :obj:`list` &lt;:class:`CheckerItem`&gt;</span>
+<span class="sd">        :returns: checker items to be checked</span>
+<span class="sd">        :rtype: :obj:`list` &lt;:class:`CheckerItem`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">tangoHostTimeout</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">tangoHostTimeout</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">toCheck</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__defaultTangoHosts</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__defaultTangoHosts</span> <span class="o">=</span> <span class="n">defaultTangoHosts</span><span class="p">()</span>
+        <span class="n">default</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__defaultTangoHosts</span><span class="p">)</span>
+        <span class="n">hosts</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">checkeritem</span> <span class="ow">in</span> <span class="n">toCheck</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">checkeritem</span><span class="p">:</span>
+                <span class="n">hostport</span> <span class="o">=</span> <span class="n">deviceTangoHost</span><span class="p">(</span><span class="n">ds</span><span class="o">.</span><span class="n">device</span> <span class="ow">or</span> <span class="n">ds</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">hostport</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">hostport</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">default</span><span class="p">:</span>
+                    <span class="n">hosts</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">hostport</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">hosts</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">toCheck</span><span class="p">)</span>
+        <span class="n">failed</span> <span class="o">=</span> <span class="n">unreachableTangoHosts</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">hosts</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">tangoHostTimeout</span><span class="p">)</span>
+        <span class="n">reachable</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">checkeritem</span> <span class="ow">in</span> <span class="n">toCheck</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">checkeritem</span><span class="p">:</span>
+                <span class="n">hostport</span> <span class="o">=</span> <span class="n">deviceTangoHost</span><span class="p">(</span><span class="n">ds</span><span class="o">.</span><span class="n">device</span> <span class="ow">or</span> <span class="n">ds</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">hostport</span> <span class="ow">in</span> <span class="n">failed</span><span class="p">:</span>
+                    <span class="n">device</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">device</span> <span class="ow">or</span> <span class="n">ds</span><span class="o">.</span><span class="n">name</span>
+                    <span class="n">dvat</span> <span class="o">=</span> <span class="s2">&quot;</span><span class="si">%s</span><span class="s2">/</span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">ds</span><span class="o">.</span><span class="n">attr</span><span class="p">)</span> <span class="k">if</span> <span class="n">ds</span><span class="o">.</span><span class="n">attr</span> \
+                        <span class="k">else</span> <span class="n">device</span>
+                    <span class="n">checkeritem</span><span class="o">.</span><span class="n">errords</span> <span class="o">=</span> <span class="s2">&quot;</span><span class="si">%s</span><span class="s2"> [</span><span class="si">%s</span><span class="s2">]&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">ds</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">dvat</span><span class="p">)</span> \
+                        <span class="k">if</span> <span class="n">ds</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">dvat</span> <span class="k">else</span> <span class="n">ds</span><span class="o">.</span><span class="n">name</span>
+                    <span class="n">checkeritem</span><span class="o">.</span><span class="n">message</span> <span class="o">=</span> <span class="n">failed</span><span class="p">[</span><span class="n">hostport</span><span class="p">]</span>
+                    <span class="n">checkeritem</span><span class="o">.</span><span class="n">active</span> <span class="o">=</span> <span class="kc">False</span>
+                    <span class="k">break</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">reachable</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">checkeritem</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">reachable</span></div>
 
 
     <span class="nd">@classmethod</span>
