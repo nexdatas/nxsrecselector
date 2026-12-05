@@ -113,6 +113,8 @@ class NXSRecSelector(tango.LatestDeviceImpl):
                          checkdescription, backend)
         self.set_state(tango.DevState.ON)
         self.__stg.poolBlacklist = self.PoolBlacklist or []
+        if self.TangoHostTimeout is not None:
+            self.__stg.tangoHostTimeout = float(self.TangoHostTimeout)
         self.__stg.timerFilters = self.TimerFilters or [
             "*dgg*", "*/timer/*", "*/ctctrl0*"]
         self.__stg.masterTimerFirst = bool(self.MasterTimerFirst)
@@ -2026,6 +2028,11 @@ class NXSRecSelectorClass(tango.DeviceClass):
         [tango.DevVarStringArray,
          "blacklist of pools",
          []],
+        'TangoHostTimeout':
+        [tango.DevDouble,
+         "timeout in seconds of probing other tango hosts before "
+         "their devices are checked, 0 switches it off",
+         [2.0]],
         'TimerFilters':
         [tango.DevVarStringArray,
          "list of timer device name filters",
