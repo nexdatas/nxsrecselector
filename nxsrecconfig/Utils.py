@@ -436,6 +436,9 @@ class TangoUtils(object):
         """
         dps = []
         for name in names:
+            if tangoHostError(Utils.tostr(name)):
+                # see cppTango#1662
+                continue
             dp = tango.DeviceProxy(Utils.tostr(name))
             try:
                 dp.ping()
@@ -1029,11 +1032,17 @@ class PoolUtils(object):
         :rtype:  :obj:`str`
         """
         source = None
+        if tangoHostError(Utils.tostr(name)):
+            # a proxy of a device of a tango host which does not respond
+            # blocks other proxies, see cppTango#1662
+            return source
         try:
             dp = tango.DeviceProxy(Utils.tostr(name))
             if hasattr(dp, 'DataSource'):
                 ds = dp.DataSource
                 sds = ds.split("://")
+                if tangoHostError(sds[-1]):
+                    return source
                 ap = tango.AttributeProxy(sds[-1])
                 if ap is None:
                     raise Exception("Empty proxy")

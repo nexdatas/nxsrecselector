@@ -34,7 +34,8 @@ from nxsrecconfig.TangoHosts import (
     tangoHostError,
 )
 from nxsrecconfig import TangoHosts
-from nxsrecconfig.Utils import TangoUtils
+from nxsrecconfig.Utils import TangoUtils, PoolUtils
+from nxsrecconfig.WriterConfiguration import channelValueDType
 from nxsrecconfig.ScanBackend import ScanBackend
 from nxsrecconfig.CheckerThread import TangoDSItem, CheckerItem
 
@@ -271,6 +272,21 @@ class TangoHostsTest(unittest.TestCase):
             self.assertEqual(TangoUtils.getShapeTypeUnit(source),
                              ([], "float64", "No unit"))
             # without the cppTango delay of about 9 s
+            self.assertTrue(time.monotonic() - start < 2.0)
+        finally:
+            silent.close()
+
+    def test_skip_proxies(self):
+        silent = FakeServer(reply=False)
+        try:
+            TangoHosts.SETTINGS["timeout"] = 0.3
+            dev = "127.0.0.1:%s/expchan/ctrl/1" % silent.port
+            start = time.monotonic()
+            self.assertEqual(PoolUtils.getSource(dev), None)
+            self.assertEqual(PoolUtils.getSource("tango://" + dev), None)
+            self.assertEqual(channelValueDType("tango://" + dev), None)
+            self.assertEqual(TangoUtils.getProxies([dev]), [])
+            # without the cppTango delay of about 9 s per proxy
             self.assertTrue(time.monotonic() - start < 2.0)
         finally:
             silent.close()
