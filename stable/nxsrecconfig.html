@@ -5,10 +5,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>nxsrecconfig package &#8212; nxsrecconfig 4.16.1 documentation</title>
+    <title>nxsrecconfig package &#8212; nxsrecconfig 4.17.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="_static/documentation_options.js?v=c9094266"></script>
+    <script src="_static/documentation_options.js?v=1ca48c26"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="genindex.html" />
@@ -36,7 +36,7 @@
         </button>
         <a class="navbar-brand" href="index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.16</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.17</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -944,10 +944,14 @@
 </ul>
 </li>
 <li><a class="reference internal" href="#module-nxsrecconfig.WriterConfiguration">nxsrecconfig.WriterConfiguration module</a><ul>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.H5FILE_SCHEME"><code class="docutils literal notranslate"><span class="pre">H5FILE_SCHEME</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.NON_VDS_DTYPES"><code class="docutils literal notranslate"><span class="pre">NON_VDS_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.NumpyEncoder"><code class="docutils literal notranslate"><span class="pre">NumpyEncoder</span></code></a><ul>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.NumpyEncoder.default"><code class="docutils literal notranslate"><span class="pre">NumpyEncoder.default()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.STRING_DTYPES"><code class="docutils literal notranslate"><span class="pre">STRING_DTYPES</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.TANGO_DTYPES"><code class="docutils literal notranslate"><span class="pre">TANGO_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration</span></code></a><ul>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.aliases"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.aliases</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.availableComponents"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.availableComponents()</span></code></a></li>
@@ -973,9 +977,12 @@
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.serverVar"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.serverVar()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.shortName"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.shortName()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.tangoAlias"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.tangoAlias()</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.valuerefvds"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.valuerefvds</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.variables"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.variables</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.channelValueDType"><code class="docutils literal notranslate"><span class="pre">channelValueDType()</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.valueRefVDS"><code class="docutils literal notranslate"><span class="pre">valueRefVDS()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-nxsrecconfig">Module contents</a><ul>
@@ -1875,10 +1882,14 @@
 </ul>
 </li>
 <li><a class="reference internal" href="#module-nxsrecconfig.WriterConfiguration">nxsrecconfig.WriterConfiguration module</a><ul>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.H5FILE_SCHEME"><code class="docutils literal notranslate"><span class="pre">H5FILE_SCHEME</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.NON_VDS_DTYPES"><code class="docutils literal notranslate"><span class="pre">NON_VDS_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.NumpyEncoder"><code class="docutils literal notranslate"><span class="pre">NumpyEncoder</span></code></a><ul>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.NumpyEncoder.default"><code class="docutils literal notranslate"><span class="pre">NumpyEncoder.default()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.STRING_DTYPES"><code class="docutils literal notranslate"><span class="pre">STRING_DTYPES</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.TANGO_DTYPES"><code class="docutils literal notranslate"><span class="pre">TANGO_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration</span></code></a><ul>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.aliases"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.aliases</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.availableComponents"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.availableComponents()</span></code></a></li>
@@ -1904,9 +1915,12 @@
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.serverVar"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.serverVar()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.shortName"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.shortName()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.tangoAlias"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.tangoAlias()</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.valuerefvds"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.valuerefvds</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.variables"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.variables</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.channelValueDType"><code class="docutils literal notranslate"><span class="pre">channelValueDType()</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.valueRefVDS"><code class="docutils literal notranslate"><span class="pre">valueRefVDS()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-nxsrecconfig">Module contents</a><ul>
@@ -1924,6 +1938,7 @@
       <li><a class="reference external" href="index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="index/../../v4.16.0/index.html">v4.16.0</a></li>
       <li><a class="reference external" href="index/../../v4.15.0/index.html">v4.15.0</a></li>
@@ -11051,6 +11066,19 @@ profile of NXSRecSelector, i.e. the selected components, datasources,
 user data and configuration variables, and from the scan channels.
 It is used by the Sardana NeXus recorder and can be used by other scan
 systems, e.g. BLISS.</p>
+<dl class="py data">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.H5FILE_SCHEME">
+<span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">H5FILE_SCHEME</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'h5file:'</span></em><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.H5FILE_SCHEME" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) scheme of value references to HDF5 datasets</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.NON_VDS_DTYPES">
+<span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">NON_VDS_DTYPES</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">['str',</span> <span class="pre">'string',</span> <span class="pre">'bool',</span> <span class="pre">'encoded']</span></em><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.NON_VDS_DTYPES" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#list" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>&gt;) dtypes which cannot type frames of
+virtual datasets of value references</p>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.NumpyEncoder">
 <em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">NumpyEncoder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipkeys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensure_ascii</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check_circular</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_nan</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sort_keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">separators</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/WriterConfiguration.html#NumpyEncoder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.NumpyEncoder" title="Link to this definition">¶</a></dt>
@@ -11104,9 +11132,22 @@ version of the object or raise a <code class="docutils literal notranslate"><spa
 
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.STRING_DTYPES">
+<span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">STRING_DTYPES</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">['str',</span> <span class="pre">'string']</span></em><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.STRING_DTYPES" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#list" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>&gt;) dtypes of value references, i.e. of strings</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.TANGO_DTYPES">
+<span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">TANGO_DTYPES</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{tango._tango.CmdArgType.DevBoolean:</span> <span class="pre">'bool',</span> <span class="pre">tango._tango.CmdArgType.DevShort:</span> <span class="pre">'int16',</span> <span class="pre">tango._tango.CmdArgType.DevLong:</span> <span class="pre">'int32',</span> <span class="pre">tango._tango.CmdArgType.DevFloat:</span> <span class="pre">'float32',</span> <span class="pre">tango._tango.CmdArgType.DevDouble:</span> <span class="pre">'float64',</span> <span class="pre">tango._tango.CmdArgType.DevUShort:</span> <span class="pre">'uint16',</span> <span class="pre">tango._tango.CmdArgType.DevULong:</span> <span class="pre">'uint32',</span> <span class="pre">tango._tango.CmdArgType.DevString:</span> <span class="pre">'string',</span> <span class="pre">tango._tango.CmdArgType.DevUChar:</span> <span class="pre">'uint8',</span> <span class="pre">tango._tango.CmdArgType.DevLong64:</span> <span class="pre">'int64',</span> <span class="pre">tango._tango.CmdArgType.DevULong64:</span> <span class="pre">'uint64',</span> <span class="pre">tango._tango.CmdArgType.DevEncoded:</span> <span class="pre">'encoded'}</span></em><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.TANGO_DTYPES" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#dict" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dict</span></code></a> &lt;<a class="reference external" href="https://tango-controls.readthedocs.io/projects/pytango/en/stable/api/other.html#tango.CmdArgType" title="(in PyTango v10.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tango.CmdArgType</span></code></a>, <a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>&gt;)
+map of Tango:Numpy types</p>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">WriterConfiguration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">selector</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conf</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">variables</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">getalias</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">moveables</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oddmntgrp</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cacheprefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'__configuration_'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dynamiccp</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'__dynamic_component__'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/WriterConfiguration.html#WriterConfiguration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration" title="Link to this definition">¶</a></dt>
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">WriterConfiguration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">selector</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conf</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">variables</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">getalias</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">moveables</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oddmntgrp</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cacheprefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'__configuration_'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dynamiccp</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'__dynamic_component__'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">valuerefvds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/WriterConfiguration.html#WriterConfiguration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3.5/library/functions.html#object" title="(in Python v3.5)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>NXSDataWriter configuration of a selector profile and scan</p>
 <p>constructor</p>
@@ -11127,6 +11168,12 @@ used for cache components</p></li>
 i.e. profile variables are not used</p></li>
 <li><p><strong>cacheprefix</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – prefix of cache components</p></li>
 <li><p><strong>dynamiccp</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – initial dynamic component name</p></li>
+<li><p><strong>valuerefvds</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>) – store value references of channels to HDF5
+frames as virtual datasets of the frames.
+Otherwise, e.g. for scans published in
+blissdata streams, the channels are fields
+of the frames and their writer creates
+the virtual datasets.</p></li>
 </ul>
 </dd>
 </dl>
@@ -11412,11 +11459,58 @@ missing user data keys and cache datasources</p>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration.valuerefvds">
+<span class="sig-name descname"><span class="pre">valuerefvds</span></span><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.valuerefvds" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>) store value references of channels to HDF5
+frames as virtual datasets</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration.variables">
 <span class="sig-name descname"><span class="pre">variables</span></span><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.variables" title="Link to this definition">¶</a></dt>
 <dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#dict" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dict</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>, <cite>any</cite>&gt;) configuration variables</p>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.channelValueDType">
+<span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">channelValueDType</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/WriterConfiguration.html#channelValueDType"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.channelValueDType" title="Link to this definition">¶</a></dt>
+<dd><p>provides the dtype of the Value attribute of a channel, i.e. of
+its frames when the channel reports value references</p>
+<p>Only the attribute configuration is read, not the frame itself.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – channel device name, e.g. <code class="docutils literal notranslate"><span class="pre">tango://&lt;host&gt;:&lt;port&gt;/&lt;dev&gt;</span></code></p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>numpy dtype name or None if it is not known</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.valueRefVDS">
+<span class="sig-prename descclassname"><span class="pre">nxsrecconfig.WriterConfiguration.</span></span><span class="sig-name descname"><span class="pre">valueRefVDS</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">desc</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/WriterConfiguration.html#valueRefVDS"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.valueRefVDS" title="Link to this definition">¶</a></dt>
+<dd><p>checks if value references of a channel are stored as a virtual
+dataset, i.e. if the references are enabled, the value reference
+pattern refers to HDF5 files (<code class="docutils literal notranslate"><span class="pre">h5file://&lt;file&gt;::&lt;dataset&gt;</span></code>),
+the channel dtype is numeric and the frame shape is known</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>desc</strong> (<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#dict" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dict</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>, <cite>any</cite>&gt;) – channel description with <code class="docutils literal notranslate"><span class="pre">value_ref</span></code>,
+<code class="docutils literal notranslate"><span class="pre">value_ref_pattern</span></code>, <code class="docutils literal notranslate"><span class="pre">dtype</span></code> and <code class="docutils literal notranslate"><span class="pre">shape</span></code></p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the channel is stored as a virtual dataset</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a></p>
+</dd>
+</dl>
 </dd></dl>
 
 </section>
