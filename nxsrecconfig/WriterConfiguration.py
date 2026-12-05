@@ -37,6 +37,8 @@ try:
 except Exception:
     import PyTango as tango
 
+from .TangoHosts import tangoHostError
+
 
 class NumpyEncoder(json.JSONEncoder):
 
@@ -131,6 +133,9 @@ def channelValueDType(name):
     :returns: numpy dtype name or None if it is not known
     :rtype: :obj:`str`
     """
+    if tangoHostError(name):
+        # see cppTango#1662
+        return None
     try:
         cnf = tango.AttributeProxy("%s/Value" % name).get_config()
         return TANGO_DTYPES.get(cnf.data_type, None)

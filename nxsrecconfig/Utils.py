@@ -34,6 +34,8 @@ try:
 except Exception:
     import PyTango as tango
 
+from .TangoHosts import tangoHostError
+
 
 #: (:obj:`bool`) tango bug #213 flag related to EncodedAttributes in python3
 PYTG_BUG_213 = False
@@ -434,6 +436,9 @@ class TangoUtils(object):
         """
         dps = []
         for name in names:
+            if tangoHostError(Utils.tostr(name)):
+                # see cppTango#1662
+                continue
             dp = tango.DeviceProxy(Utils.tostr(name))
             try:
                 dp.ping()
@@ -512,6 +517,14 @@ class TangoUtils(object):
         shp = []
         dt = 'float64'
         ut = 'No unit'
+        error = tangoHostError(source)
+        if error:
+            # an AttributeProxy of a device of a tango host which does
+            # not respond blocks other proxies, see cppTango#1662,
+            # so it fails at once as the AttributeProxy constructor would
+            tango.Except.throw_exception(
+                "API_CantConnectToDatabase", error,
+                "TangoUtils.getShapeTypeUnit")
         ap = tango.AttributeProxy(source)
         da = None
         ac = None
@@ -1023,11 +1036,17 @@ class PoolUtils(object):
         :rtype:  :obj:`str`
         """
         source = None
+        if tangoHostError(Utils.tostr(name)):
+            # a proxy of a device of a tango host which does not respond
+            # blocks other proxies, see cppTango#1662
+            return source
         try:
             dp = tango.DeviceProxy(Utils.tostr(name))
             if hasattr(dp, 'DataSource'):
                 ds = dp.DataSource
                 sds = ds.split("://")
+                if tangoHostError(sds[-1]):
+                    return source
                 ap = tango.AttributeProxy(sds[-1])
                 if ap is None:
                     raise Exception("Empty proxy")

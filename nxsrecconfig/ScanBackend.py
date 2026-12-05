@@ -30,6 +30,9 @@ import json
 from .Utils import Utils, TangoUtils
 from .Describer import Describer
 from .CheckerThread import CheckerThread, TangoDSItem, CheckerItem
+from .TangoHosts import (
+    TANGO_HOST_TIMEOUT, deviceTangoHost, defaultTangoHosts,
+    unreachableTangoHosts)
 
 import queue as Queue
 
@@ -82,6 +85,13 @@ class ScanBackend(object):
             "MntGrp",
             "ScanDir"
         ]
+
+        #: (:obj:`float`) timeout of probing other tango hosts before
+        #:    their devices are checked in seconds, 0 switches it off
+        self.tangoHostTimeout = TANGO_HOST_TIMEOUT
+
+        #: (:obj:`list` < (:obj:`str`, :obj:`int`) >) default tango hosts
+        self.__defaultTangoHosts = None
 
         #: (:obj:`list` <:obj:`str`>) tango datasources off states
         self.tangoSourceErrorStates = [
@@ -594,13 +604,14 @@ class ScanBackend(object):
              if datasourcegroup[ds] is not False],
             channels, nonexisting)
 
+        reachable = self.skipUnreachableTangoHosts(toCheck)
         cqueue = Queue.Queue()
-        for checkeritem in toCheck:
+        for checkeritem in reachable:
             cqueue.put(checkeritem)
         if self._numberOfThreads < 1:
-            self._numberOfThreads = len(toCheck)
+            self._numberOfThreads = len(reachable)
 
-        for i in range(min(self._numberOfThreads, len(toCheck))):
+        for i in range(min(self._numberOfThreads, len(reachable))):
             thd = CheckerThread(i, cqueue)
             thd.tangoSourceErrorStates = self.tangoSourceErrorStates
             thd.tangoSourceWarningStates = self.tangoSourceWarningStates
@@ -620,6 +631,47 @@ class ScanBackend(object):
                            channelerrors)
 
         return (json.dumps(componentgroup), json.dumps(datasourcegroup))
+
+    def skipUnreachableTangoHosts(self, toCheck):
+        """ marks checker items with devices of other tango hosts which
+        do not respond, so DeviceProxy objects of their devices are not
+        created, see cppTango#1662
+
+        :param toCheck: checker items
+        :type toCheck: :obj:`list` <:class:`CheckerItem`>
+        :returns: checker items to be checked
+        :rtype: :obj:`list` <:class:`CheckerItem`>
+        """
+        if not self.tangoHostTimeout or self.tangoHostTimeout <= 0:
+            return list(toCheck)
+        if self.__defaultTangoHosts is None:
+            self.__defaultTangoHosts = defaultTangoHosts()
+        default = set(self.__defaultTangoHosts)
+        hosts = set()
+        for checkeritem in toCheck:
+            for ds in checkeritem:
+                hostport = deviceTangoHost(ds.device or ds.name)
+                if hostport is not None and hostport not in default:
+                    hosts.add(hostport)
+        if not hosts:
+            return list(toCheck)
+        failed = unreachableTangoHosts(list(hosts), self.tangoHostTimeout)
+        reachable = []
+        for checkeritem in toCheck:
+            for ds in checkeritem:
+                hostport = deviceTangoHost(ds.device or ds.name)
+                if hostport in failed:
+                    device = ds.device or ds.name
+                    dvat = "%s/%s" % (device, ds.attr) if ds.attr \
+                        else device
+                    checkeritem.errords = "%s [%s]" % (ds.name, dvat) \
+                        if ds.name != dvat else ds.name
+                    checkeritem.message = failed[hostport]
+                    checkeritem.active = False
+                    break
+            else:
+                reachable.append(checkeritem)
+        return reachable
 
     @classmethod
     def __updategroup(cls, group, disgroup, channelerrors):

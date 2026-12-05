@@ -42,6 +42,7 @@ from .Selector import Selector
 from .Release import __version__
 from .Backends import createBackend
 from .StreamSet import StreamSet
+from . import TangoHosts
 
 
 class Settings(object):
@@ -738,6 +739,29 @@ class Settings(object):
     #: (:obj:`list` <:obj:`str`>) black list of pools
     poolBlacklist = property(__getPoolBlacklist, __setPoolBlacklist,
                              doc='pool black list')
+
+    def __getTangoHostTimeout(self):
+        """ get method for tangoHostTimeout attribute
+
+        :returns: timeout of probing other tango hosts in seconds
+        :rtype: :obj:`float`
+        """
+        return self.__msp.tangoHostTimeout
+
+    def __setTangoHostTimeout(self, timeout):
+        """ set method for tangoHostTimeout attribute
+
+        :param timeout: timeout of probing other tango hosts in seconds,
+                        0 switches it off
+        :type timeout: :obj:`float`
+        """
+        self.__msp.tangoHostTimeout = float(timeout or 0)
+        TangoHosts.SETTINGS["timeout"] = self.__msp.tangoHostTimeout
+
+    #: (:obj:`float`) timeout of probing other tango hosts in seconds
+    tangoHostTimeout = property(
+        __getTangoHostTimeout, __setTangoHostTimeout,
+        doc='timeout of probing other tango hosts in seconds')
 
     def __setProfileConfiguration(self, jconf):
         """ set method for configuration attribute

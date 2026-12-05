@@ -14,6 +14,11 @@
       <type xsi:type="pogoDsl:StringVectorType"/>
       <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
     </deviceProperties>
+    <deviceProperties name="TangoHostTimeout" description="timeout in seconds of probing other tango hosts before their devices are checked, 0 switches it off">
+      <type xsi:type="pogoDsl:DoubleType"/>
+      <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
+      <DefaultPropValue>2.0</DefaultPropValue>
+    </deviceProperties>
     <deviceProperties name="TimerFilters" description="list of timer filters">
       <type xsi:type="pogoDsl:StringVectorType"/>
       <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
