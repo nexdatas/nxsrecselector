@@ -31,7 +31,10 @@ from nxsrecconfig.TangoHosts import (
     locateRequest,
     probeTangoHost,
     unreachableTangoHosts,
+    tangoHostError,
 )
+from nxsrecconfig import TangoHosts
+from nxsrecconfig.Utils import TangoUtils
 from nxsrecconfig.ScanBackend import ScanBackend
 from nxsrecconfig.CheckerThread import TangoDSItem, CheckerItem
 
@@ -89,6 +92,15 @@ def closedPort():
 
 
 class TangoHostsTest(unittest.TestCase):
+
+    def setUp(self):
+        self.settings = dict(TangoHosts.SETTINGS)
+        TangoHosts._CACHE.clear()
+
+    def tearDown(self):
+        TangoHosts.SETTINGS.clear()
+        TangoHosts.SETTINGS.update(self.settings)
+        TangoHosts._CACHE.clear()
 
     def test_device_tango_host(self):
         cases = [
@@ -218,6 +230,58 @@ class TangoHostsTest(unittest.TestCase):
         finally:
             server.close()
             silent.close()
+
+    def test_tango_host_error(self):
+        server = FakeServer(reply=True)
+        silent = FakeServer(reply=False)
+        try:
+            TangoHosts.SETTINGS["timeout"] = 0.3
+            TangoHosts.SETTINGS["cachetime"] = 10.0
+            good = "127.0.0.1:%s/p09/dev/1/Value" % server.port
+            bad = "127.0.0.1:%s/p09/dev/1/Value" % silent.port
+            self.assertEqual(tangoHostError("p09/dev/1/Value"), None)
+            self.assertEqual(tangoHostError(good), None)
+            start = time.monotonic()
+            self.assertTrue("does not respond" in tangoHostError(bad))
+            self.assertTrue(time.monotonic() - start < 1.0)
+            # cached results
+            nrequests = len(server.requests)
+            start = time.monotonic()
+            self.assertTrue("does not respond" in tangoHostError(bad))
+            self.assertEqual(tangoHostError(good), None)
+            self.assertTrue(time.monotonic() - start < 0.1)
+            self.assertEqual(len(server.requests), nrequests)
+            # expired cache
+            TangoHosts.SETTINGS["cachetime"] = 0
+            self.assertEqual(tangoHostError(good), None)
+            self.assertEqual(len(server.requests), nrequests + 1)
+            # switched off
+            TangoHosts.SETTINGS["timeout"] = 0
+            self.assertEqual(tangoHostError(bad), None)
+        finally:
+            server.close()
+            silent.close()
+
+    def test_get_shape_type_unit(self):
+        silent = FakeServer(reply=False)
+        try:
+            TangoHosts.SETTINGS["timeout"] = 0.3
+            source = "127.0.0.1:%s/p09/dev/1/Value" % silent.port
+            start = time.monotonic()
+            self.assertEqual(TangoUtils.getShapeTypeUnit(source),
+                             ([], "float64", "No unit"))
+            # without the cppTango delay of about 9 s
+            self.assertTrue(time.monotonic() - start < 2.0)
+        finally:
+            silent.close()
+
+    def test_property(self):
+        try:
+            from nxsrecconfig.NXSConfig import NXSRecSelectorClass
+        except Exception as e:
+            self.skipTest(str(e))
+        prop = NXSRecSelectorClass.device_property_list["TangoHostTimeout"]
+        self.assertEqual(prop[2], [2.0])
 
 
 if __name__ == '__main__':

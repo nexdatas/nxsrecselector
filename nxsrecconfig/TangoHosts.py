@@ -43,6 +43,18 @@ DATABASE_KEY = b"database"
 #: (:obj:`str`) default tango database port
 DEFAULT_PORT = 10000
 
+#: (:obj:`dict` <:obj:`str`, :obj:`float`>) settings of tangoHostError,
+#:    i.e. ``timeout`` of probing and ``cachetime`` of probe results
+#:    in seconds, ``timeout`` 0 switches the probing off
+SETTINGS = {"timeout": TANGO_HOST_TIMEOUT, "cachetime": 10.0}
+
+#: (:obj:`dict` < (:obj:`str`, :obj:`int`), (:obj:`float`, :obj:`str`)>)
+#:    cached probe results, i.e. (time, error message)
+_CACHE = {}
+
+#: (:class:`threading.Lock`) lock of probing with cache
+_LOCK = threading.Lock()
+
 
 def deviceTangoHost(device):
     """ provides the tango host of a device name
@@ -158,6 +170,33 @@ def probeTangoHost(host, port, timeout=TANGO_HOST_TIMEOUT):
         return "Tango host %s:%s does not respond as a tango database" % (
             host, port)
     return None
+
+
+def tangoHostError(device):
+    """ checks if the tango host of a device responds, the results
+    are cached for SETTINGS["cachetime"] seconds
+
+    :param device: device or attribute name
+    :type device: :obj:`str`
+    :returns: None or an error message if the tango host of the device
+              does not respond
+    :rtype: :obj:`str`
+    """
+    timeout = SETTINGS.get("timeout") or 0
+    if timeout <= 0:
+        return None
+    hostport = deviceTangoHost(device)
+    if hostport is None:
+        return None
+    with _LOCK:
+        now = time.monotonic()
+        cached = _CACHE.get(hostport)
+        if cached is not None and \
+                now - cached[0] < SETTINGS.get("cachetime", 0):
+            return cached[1]
+        error = probeTangoHost(hostport[0], hostport[1], timeout)
+        _CACHE[hostport] = (time.monotonic(), error)
+        return error
 
 
 def unreachableTangoHosts(hosts, timeout=TANGO_HOST_TIMEOUT):

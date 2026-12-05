@@ -34,6 +34,8 @@ try:
 except Exception:
     import PyTango as tango
 
+from .TangoHosts import tangoHostError
+
 
 #: (:obj:`bool`) tango bug #213 flag related to EncodedAttributes in python3
 PYTG_BUG_213 = False
@@ -512,6 +514,10 @@ class TangoUtils(object):
         shp = []
         dt = 'float64'
         ut = 'No unit'
+        if tangoHostError(source):
+            # an AttributeProxy of a device of a tango host which does
+            # not respond blocks other proxies, see cppTango#1662
+            return (shp, dt, ut)
         ap = tango.AttributeProxy(source)
         da = None
         ac = None

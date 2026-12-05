@@ -1,3 +1,8 @@
+2026-12-05 Jan Kotanski <jankotan@gmail.com>
+	* probe database servers of other tango hosts with GIOP LocateRequests before their devices are checked in preselectComponents and skip devices of hosts which do not respond, i.e. a workaround for cppTango#1662 where a DeviceProxy of such a host blocks all other DeviceProxy constructors for about 9 seconds (#201)
+	* skip reading shape, type and units of attributes of tango hosts which do not respond, with cached probe results (#201)
+	* add the TangoHostTimeout property, i.e. timeout of probing other tango hosts, 0 switches it off (#201)
+
 2026-12-04 Jan Kotanski <jankotan@gmail.com>
 	* store value references of channels to HDF5 frames (h5file://<file>::<dataset>) as virtual datasets in dynamic components, i.e. with value_ref_enabled, a numeric dtype and a frame shape (#144)
 	* take the dtype of referenced frames from the Value attribute of the channel when sardana reports the string dtype of its ValueRef attribute (#144)
