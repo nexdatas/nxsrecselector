@@ -25,6 +25,8 @@ import threading
 import time
 import unittest
 
+import tango
+
 from nxsrecconfig.TangoHosts import (
     deviceTangoHost,
     defaultTangoHosts,
@@ -269,8 +271,9 @@ class TangoHostsTest(unittest.TestCase):
             TangoHosts.SETTINGS["timeout"] = 0.3
             source = "127.0.0.1:%s/p09/dev/1/Value" % silent.port
             start = time.monotonic()
-            self.assertEqual(TangoUtils.getShapeTypeUnit(source),
-                             ([], "float64", "No unit"))
+            with self.assertRaises(tango.DevFailed) as cm:
+                TangoUtils.getShapeTypeUnit(source)
+            self.assertTrue("does not respond" in str(cm.exception))
             # without the cppTango delay of about 9 s
             self.assertTrue(time.monotonic() - start < 2.0)
         finally:

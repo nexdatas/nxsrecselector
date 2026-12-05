@@ -1,6 +1,6 @@
 2026-12-05 Jan Kotanski <jankotan@gmail.com>
 	* probe database servers of other tango hosts with GIOP LocateRequests before their devices are checked in preselectComponents and skip devices of hosts which do not respond, i.e. a workaround for cppTango#1662 where a DeviceProxy of such a host blocks all other DeviceProxy constructors for about 9 seconds (#201)
-	* skip reading shape, type and units of attributes of tango hosts which do not respond, with cached probe results (#201)
+	* fail at once when reading shape, type and units of attributes of tango hosts which do not respond, with cached probe results (#201)
 	* skip proxies of pools, pool channels and their tango attribute datasources of tango hosts which do not respond in getProxies, getSource and channelValueDType (#201)
 	* add the TangoHostTimeout property, i.e. timeout of probing other tango hosts, 0 switches it off (#201)
 	* tagged as v4.18.0

@@ -517,10 +517,14 @@ class TangoUtils(object):
         shp = []
         dt = 'float64'
         ut = 'No unit'
-        if tangoHostError(source):
+        error = tangoHostError(source)
+        if error:
             # an AttributeProxy of a device of a tango host which does
-            # not respond blocks other proxies, see cppTango#1662
-            return (shp, dt, ut)
+            # not respond blocks other proxies, see cppTango#1662,
+            # so it fails at once as the AttributeProxy constructor would
+            tango.Except.throw_exception(
+                "API_CantConnectToDatabase", error,
+                "TangoUtils.getShapeTypeUnit")
         ap = tango.AttributeProxy(source)
         da = None
         ac = None
