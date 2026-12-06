@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.Utils &#8212; nxsrecconfig 4.17.0 documentation</title>
+    <title>nxsrecconfig.Utils &#8212; nxsrecconfig 4.18.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=1ca48c26"></script>
+    <script src="../../_static/documentation_options.js?v=aab723a2"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.17</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.18</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.0/index.html">v4.16.0</a></li>
@@ -178,6 +179,8 @@
     <span class="kn">import</span> <span class="nn">tango</span>
 <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
     <span class="kn">import</span> <span class="nn">PyTango</span> <span class="k">as</span> <span class="nn">tango</span>
+
+<span class="kn">from</span> <span class="nn">.TangoHosts</span> <span class="kn">import</span> <span class="n">tangoHostError</span>
 
 
 <span class="c1">#: (:obj:`bool`) tango bug #213 flag related to EncodedAttributes in python3</span>
@@ -628,6 +631,9 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">dps</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">tangoHostError</span><span class="p">(</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">name</span><span class="p">)):</span>
+                <span class="c1"># see cppTango#1662</span>
+                <span class="k">continue</span>
             <span class="n">dp</span> <span class="o">=</span> <span class="n">tango</span><span class="o">.</span><span class="n">DeviceProxy</span><span class="p">(</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">dp</span><span class="o">.</span><span class="n">ping</span><span class="p">()</span>
@@ -715,6 +721,14 @@
         <span class="n">shp</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">dt</span> <span class="o">=</span> <span class="s1">&#39;float64&#39;</span>
         <span class="n">ut</span> <span class="o">=</span> <span class="s1">&#39;No unit&#39;</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="n">tangoHostError</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">error</span><span class="p">:</span>
+            <span class="c1"># an AttributeProxy of a device of a tango host which does</span>
+            <span class="c1"># not respond blocks other proxies, see cppTango#1662,</span>
+            <span class="c1"># so it fails at once as the AttributeProxy constructor would</span>
+            <span class="n">tango</span><span class="o">.</span><span class="n">Except</span><span class="o">.</span><span class="n">throw_exception</span><span class="p">(</span>
+                <span class="s2">&quot;API_CantConnectToDatabase&quot;</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span>
+                <span class="s2">&quot;TangoUtils.getShapeTypeUnit&quot;</span><span class="p">)</span>
         <span class="n">ap</span> <span class="o">=</span> <span class="n">tango</span><span class="o">.</span><span class="n">AttributeProxy</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
         <span class="n">da</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">ac</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1286,11 +1300,17 @@
 <span class="sd">        :rtype:  :obj:`str`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">source</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">tangoHostError</span><span class="p">(</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">name</span><span class="p">)):</span>
+            <span class="c1"># a proxy of a device of a tango host which does not respond</span>
+            <span class="c1"># blocks other proxies, see cppTango#1662</span>
+            <span class="k">return</span> <span class="n">source</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">dp</span> <span class="o">=</span> <span class="n">tango</span><span class="o">.</span><span class="n">DeviceProxy</span><span class="p">(</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
             <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="s1">&#39;DataSource&#39;</span><span class="p">):</span>
                 <span class="n">ds</span> <span class="o">=</span> <span class="n">dp</span><span class="o">.</span><span class="n">DataSource</span>
                 <span class="n">sds</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;://&quot;</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">tangoHostError</span><span class="p">(</span><span class="n">sds</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
+                    <span class="k">return</span> <span class="n">source</span>
                 <span class="n">ap</span> <span class="o">=</span> <span class="n">tango</span><span class="o">.</span><span class="n">AttributeProxy</span><span class="p">(</span><span class="n">sds</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
                 <span class="k">if</span> <span class="n">ap</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;Empty proxy&quot;</span><span class="p">)</span>
