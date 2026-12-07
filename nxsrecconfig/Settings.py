@@ -159,6 +159,12 @@ class Settings(object):
         #:     of BLISS scans
         self.__stepAttributes = STEP_ATTRIBUTES[0]
 
+        #: (:obj:`bool`) store value references of channels to HDF5
+        #:     datasets as virtual datasets of the referenced frames
+        #:     by default, i.e. if the value_ref_vds channel property
+        #:     is not set
+        self.valueRefVDS = True
+
         #: (:class:`nxsrecconfg.Selector.Selector`) \
         #:   configuration selector
         self.__selector = Selector(

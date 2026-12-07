@@ -45,7 +45,7 @@ except Exception:
 PROPERTIES = [
     "SyncSnapshot", "WritePoolMotorPositions", "CheckDescription",
     "MutedMotorFilters", "DefaultPreselectedComponents",
-    "MasterTimer", "MasterTimerFirst",
+    "MasterTimer", "MasterTimerFirst", "ValueRefVDS",
 ]
 
 
@@ -107,6 +107,7 @@ class NXSRecSelectorModesTest(SettingsModes_test.SettingsModesTest):
             "DefaultPreselectedComponents": [],
             "MasterTimer": [True],
             "MasterTimerFirst": [False],
+            "ValueRefVDS": [True],
         }
         for ky, vl in props.items():
             values[ky] = vl if isinstance(vl, list) else [vl]

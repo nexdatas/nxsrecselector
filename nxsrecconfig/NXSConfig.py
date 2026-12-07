@@ -115,6 +115,7 @@ class NXSRecSelector(tango.LatestDeviceImpl):
         self.__stg.poolBlacklist = self.PoolBlacklist or []
         if self.TangoHostTimeout is not None:
             self.__stg.tangoHostTimeout = float(self.TangoHostTimeout)
+        self.__stg.valueRefVDS = bool(self.ValueRefVDS)
         try:
             self.__stg.stepAttributes = self.StepAttributes or "target"
         except ValueError as e:
@@ -211,6 +212,15 @@ class NXSRecSelector(tango.LatestDeviceImpl):
         """
         self.debug_stream("In read_StepAttributes()")
         attr.set_value(self.__stg.stepAttributes)
+
+    def read_ValueRefVDS(self, attr):
+        """ Read ValueRefVDS attribute
+
+        :param attr: read attribute
+        :type attr: :class:`tango.Attribute`
+        """
+        self.debug_stream("In read_ValueRefVDS()")
+        attr.set_value(bool(self.__stg.valueRefVDS))
 
     def read_Backend(self, attr):
         """ Read Backend attribute
@@ -2102,6 +2112,14 @@ class NXSRecSelectorClass(tango.DeviceClass):
         [tango.DevBoolean,
          "apply checks for preselected components",
          [True]],
+        'ValueRefVDS':
+        [tango.DevBoolean,
+         "store value references of channels to HDF5 datasets, i.e. "
+         "h5file://<file>::<dataset> or h5file://<file>::<dataset>[<index>],"
+         " as virtual datasets of the referenced frames, otherwise as "
+         "reference strings, if the value_ref_vds channel property "
+         "is not set",
+         [True]],
         'WritePoolMotorPositions':
         [tango.DevBoolean,
          "add dynamic components for pool motor positions "
@@ -2405,6 +2423,15 @@ class NXSRecSelectorClass(tango.DeviceClass):
                  'label': "StepAttributes",
                  'description': "mode of attributes of STEP fields "
                  "in h5maps of BLISS scans, i.e. target, dataset or none",
+            }],
+        'ValueRefVDS':
+            [[tango.DevBoolean,
+              tango.SCALAR,
+              tango.READ],
+             {
+                 'label': "ValueRefVDS",
+                 'description': "store value references of channels "
+                 "to HDF5 datasets as virtual datasets by default",
             }],
         'Backend':
             [[tango.DevString,

@@ -105,6 +105,8 @@ class SettingsModesTest(Settings_test.SettingsTest):
         if "DefaultPreselectedComponents" in props:
             rs.defaultPreselectedComponents = \
                 props["DefaultPreselectedComponents"]
+        if "ValueRefVDS" in props:
+            rs.valueRefVDS = props["ValueRefVDS"]
         return rs
 
     def source(self, attr, device=None, host=None):
@@ -458,6 +460,27 @@ class SettingsModesTest(Settings_test.SettingsTest):
                 dsrecord(stored["mot01"]),
                 ("mot01", "motor/ctrl/1", "position", self._host,
                  self._port, "__CLIENT__"))
+
+    # ValueRefVDS property, #144
+    def test_valueRefVDS(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+
+        from nxsrecconfig.WriterConfiguration import WriterConfiguration
+        for props, value in [({}, True),
+                             ({"ValueRefVDS": False}, False),
+                             ({"ValueRefVDS": True}, True)]:
+            rs = self.openSettings(**props)
+            self.assertEqual(bool(rs.valueRefVDS), value)
+            # the default of channels without the value_ref_vds property
+            wc = WriterConfiguration(rs, {"ChannelProperties": json.dumps(
+                {"value_ref_vds": {"other": not value}})})
+            self.assertEqual(
+                wc._WriterConfiguration__valueRefVDS("image"), value)
+            wc = WriterConfiguration(rs, {"ChannelProperties": json.dumps(
+                {"value_ref_vds": {"image": not value}})})
+            self.assertEqual(
+                wc._WriterConfiguration__valueRefVDS("image"), not value)
 
     @classmethod
     def openConfigModule(cls):

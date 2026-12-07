@@ -1497,6 +1497,132 @@ class DynamicComponentTest(unittest.TestCase):
             comp = self._cf.dp.Components([cpname])[0]
             self.assertEqual(header + field % (nxtype, "") + footer, comp)
 
+    # value references to frames of multi-frame datasets, #144
+    def test_create_dict_value_ref_frames(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+        dc = DynamicComponent(self._cf.dp)
+        dc.setStepDictDSources([
+            {"name": "multi", "shape": [3, 4], "dtype": "uint16",
+             "value_ref": True,
+             "value_ref_pattern": "h5file:///d/f.h5::/entry/data[{index}]"},
+            {"name": "single", "shape": [3, 4], "dtype": "uint16",
+             "value_ref": True,
+             "value_ref_pattern": "h5file:///d/f_{index}.h5::/entry/data"},
+        ])
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        root = lxml.etree.fromstring(comp.encode())
+        vdss = dict((vd.get("name"), vd) for vd in root.iter("vds"))
+        self.assertEqual(sorted(vdss.keys()), ["multi", "single"])
+
+        # references without frame index
+        ds = vdss["single"].find("map/datasource")
+        self.assertEqual((ds.get("name"), ds.get("type")),
+                         ("single", "CLIENT"))
+        self.assertEqual(ds.find("record").get("name"), "single")
+
+        # references with frame index converted to virtual map items
+        ds = vdss["multi"].find("map/datasource")
+        self.assertEqual((ds.get("name"), ds.get("type")),
+                         ("multi", "PYEVAL"))
+        cds = ds.find("datasource")
+        self.assertEqual((cds.get("name"), cds.get("type")),
+                         ("valueref", "CLIENT"))
+        self.assertEqual(cds.find("record").get("name"), "multi")
+        self.assertEqual(ds.find("result").get("name"), "result")
+        code = ds.find("result").text
+
+        class DS(object):
+            pass
+
+        res = DS()
+        for ref, item in [
+                ("h5file:///d/f.h5::/entry/data[7]",
+                 {"target": "h5file:///d/f.h5::/entry/data",
+                  "sourcekey": [[7, 8], None, None]}),
+                (" h5file:///d/f.h5::/entry/data[ 12 ] ",
+                 {"target": "h5file:///d/f.h5::/entry/data",
+                  "sourcekey": [[12, 13], None, None]})]:
+            res.valueref = ref
+            exec(code, {"ds": res})
+            self.assertEqual(json.loads(res.result), item)
+        # references without index are passed as they are
+        for ref in ["h5file:///d/f.h5::/entry/data",
+                    "h5file:///d/f.h5::/entry/data[a]"]:
+            res.valueref = ref
+            exec(code, {"ds": res})
+            self.assertEqual(res.result, ref)
+        dc.remove(cpname)
+
+        # frames written by the NeXus writer
+        try:
+            import h5py
+            import numpy
+            from nxswriter.TangoDataWriter import TangoDataWriter
+            from nxstools import h5cppwriter, h5pywriter
+            from nxsconfigserver.Merger import Merger
+        except Exception as e:
+            print("Skip writing: %s" % e)
+            return
+        writers = []
+        if h5cppwriter.is_vds_supported():
+            writers.append("h5cpp")
+        # frame selections of h5py need nxstools > 4.74.1
+        if h5pywriter.is_vds_supported() and hasattr(
+                h5pywriter.H5PYVirtualFieldLayout,
+                "_H5PYVirtualFieldLayout__extendedSource"):
+            writers.append("h5py")
+        if not writers:
+            print("Skip writing: VDS not supported")
+            return
+        # groups of the channels merged as by the configuration server
+        mgr = Merger()
+        mgr.collect(
+            [comp.replace("$var.entryname#'scan'$var.serialno", "scan1")])
+        mgr.merge()
+        xml = mgr.toString()
+        frames = numpy.arange(48, dtype="uint16").reshape(4, 3, 4)
+        base = "%s/%s%s" % (os.getcwd(), self.__class__.__name__, fun)
+        fname = "%s.h5" % base
+        src = "%s_src.h5" % base
+        singles = ["%s_src%s.h5" % (base, i) for i in range(4)]
+        order = [2, 0, 3, 1]
+        try:
+            with h5py.File(src, "w") as fl:
+                fl.create_dataset("entry/data", data=frames)
+            for i, sname in enumerate(singles):
+                with h5py.File(sname, "w") as fl:
+                    fl.create_dataset("entry/data", data=frames[i])
+            for writer in writers:
+                if os.path.exists(fname):
+                    os.remove(fname)
+                tdw = TangoDataWriter()
+                tdw.writer = writer
+                tdw.fileName = fname
+                tdw.openFile()
+                tdw.xmlsettings = xml
+                tdw.jsonrecord = "{}"
+                tdw.openEntry()
+                for i, k in enumerate(order):
+                    tdw.record(json.dumps({"data": {
+                        "multi": "h5file://%s::/entry/data[%s]" % (src, k),
+                        "single": "h5file://%s::/entry/data" % singles[i]}}))
+                tdw.closeEntry()
+                tdw.closeFile()
+                with h5py.File(fname, "r") as fl:
+                    col = fl["scan1/instrument/collection"]
+                    self.assertTrue(col["multi"].is_virtual)
+                    self.assertEqual(col["multi"].shape, (4, 3, 4))
+                    self.assertTrue(
+                        (col["multi"][()] == frames[order]).all(), writer)
+                    self.assertTrue(
+                        (col["single"][()] == frames).all(), writer)
+        finally:
+            for name in [fname, src] + singles:
+                if os.path.exists(name):
+                    os.remove(name)
+
     def test_create_dict_shapetype(self):
         fun = sys._getframe().f_code.co_name
         print("Run: %s.%s() " % (self.__class__.__name__, fun))

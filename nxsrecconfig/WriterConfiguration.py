@@ -123,6 +123,23 @@ def valueRefVDS(desc):
     return len(shape) > 0 and all(int(sh) > 0 for sh in shape)
 
 
+def valueRefFrames(pattern):
+    """ checks if a value reference pattern refers to frames of
+    multi-frame HDF5 datasets, i.e. if its dataset ends with a frame index,
+    e.g. ``h5file://<file>::<dataset>[{index}]``
+
+    :param pattern: value reference pattern
+    :type pattern: :obj:`str`
+    :returns: True if references contain frame indices
+    :rtype: :obj:`bool`
+    """
+    pattern = str(pattern or "").strip()
+    if not pattern.lower().startswith(H5FILE_SCHEME) or "::" not in pattern:
+        return False
+    dataset = pattern.split("::", 1)[1].strip()
+    return dataset.endswith("]") and "[" in dataset
+
+
 def channelValueDType(name):
     """ provides the dtype of the Value attribute of a channel, i.e. of
     its frames when the channel reports value references
@@ -248,6 +265,8 @@ class WriterConfiguration(object):
         self.aliases = []
         #: (:class:`tango.Database`) tango database
         self.__db = None
+        #: (:obj:`bool`) ValueRefVDS of the selector, None if not read yet
+        self.__selectorValueRefVDS = None
 
     def tangoAlias(self, name):
         """ provides a tango alias of a device name
@@ -527,28 +546,65 @@ class WriterConfiguration(object):
             return
         mdd["value_ref"] = True
         mdd["value_ref_pattern"] = str(pattern or "")
-        if str(mdd.get("dtype")) in STRING_DTYPES:
+        asvds = self.__valueRefVDS(alias)
+        if asvds and str(mdd.get("dtype")) in STRING_DTYPES:
             # sardana reports the dtype of the ValueRef attribute,
             # i.e. a string, if the measurement group does not store
             # the dtype of the channel
             mdd["dtype"] = self.__frameDType(mdd)
-        if valueRefVDS(mdd):
+        if asvds and valueRefVDS(mdd):
             if not self.valuerefvds:
                 # a field of frames, e.g. a blissdata stream of
                 # references, which its writer stores as a virtual dataset
                 mdd.pop("value_ref")
                 mdd.pop("value_ref_pattern")
         else:
-            self.log.info(
-                "createDynamicComponent: value references of %s are "
-                "stored as strings, i.e. not as a virtual dataset of "
-                "HDF5 frames (pattern: '%s', dtype: %s, shape: %s)"
-                % (alias, mdd["value_ref_pattern"], mdd.get("dtype"),
-                   mdd.get("shape")))
+            if not asvds:
+                self.log.info(
+                    "createDynamicComponent: value references of %s are "
+                    "stored as strings, i.e. ValueRefVDS is off" % alias)
+            else:
+                self.log.info(
+                    "createDynamicComponent: value references of %s are "
+                    "stored as strings, i.e. not as a virtual dataset of "
+                    "HDF5 frames (pattern: '%s', dtype: %s, shape: %s)"
+                    % (alias, mdd["value_ref_pattern"], mdd.get("dtype"),
+                       mdd.get("shape")))
             # one reference string per scan point instead of a frame
             mdd["shape"] = []
             mdd["dtype"] = "string"
             mdd.pop("unit", None)
+
+    def __valueRefVDS(self, alias):
+        """ checks if value references of a channel to HDF5 datasets
+        are stored as a virtual dataset, i.e. the ``value_ref_vds``
+        channel property or ValueRefVDS of the selector by default
+
+        :param alias: channel alias
+        :type alias: :obj:`str`
+        :returns: True if references are stored as a virtual dataset
+        :rtype: :obj:`bool`
+        """
+        props = self.__channelProperties()
+        value = (props.get("value_ref_vds") or {}).get(alias)
+        if value is not None:
+            return _to_bool(value)
+        if self.__selectorValueRefVDS is None:
+            self.__selectorValueRefVDS = True
+            try:
+                if hasattr(self.selector, "read_attribute"):
+                    value = self.selector.read_attribute(
+                        "ValueRefVDS").value
+                else:
+                    value = getattr(self.selector, "valueRefVDS", True)
+                if value is not None:
+                    self.__selectorValueRefVDS = _to_bool(value)
+            except Exception as e:
+                # selectors without ValueRefVDS
+                self.log.debug(
+                    "createDynamicComponent: ValueRefVDS of the selector "
+                    "cannot be read: %s" % str(e))
+        return self.__selectorValueRefVDS
 
     def __frameDType(self, mdd):
         """ provides the dtype of frames referenced by channel values
