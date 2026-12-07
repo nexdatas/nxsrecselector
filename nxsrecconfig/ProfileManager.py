@@ -340,7 +340,7 @@ class ProfileManager(object):
             self.__backend.usetEnv(
                 "ActiveMntGrp", self.__macroServerName)
         inst = self.__selector.setConfigInstance()
-        if name in inst.AvailableSelections():
+        if name in (TangoUtils.command(inst, "availableSelections") or []):
             inst.deleteSelection(name)
 
     def updateProfile(self, sync=False, resetDoor=False):
@@ -619,9 +619,11 @@ class ProfileManager(object):
             tangods = [[ds[1], ds[1], ds[0]] for ds in snapshot]
         poolds = []
         if self.__writepoolmotorpositions or self.writeallmotorpositions:
-            poolds = self.getPoolMotors()
-            if poolds:
-                tangods.extend(poolds)
+            poolmotors = self.getPoolMotors()
+            if poolmotors:
+                tangods.extend(poolmotors)
+            # names of the pool motors
+            poolds = [mt[0] for mt in poolmotors]
         snpds = dict([(ds[0], False) for ds in tangods])
         mydsg = {}
         self.createDataSources(tangods, mydsg)

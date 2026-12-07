@@ -2441,6 +2441,133 @@ class DynamicComponentTest(unittest.TestCase):
         self.assertEqual(fieldunits(comp), {"ds4": "eV", "ds5": None})
         dc.remove(cpname)
 
+    def __fieldInfo(self, comp):
+        """ provides parameters of component fields and links
+
+        :returns: ({field: (group path, strategy, units, attributes)},
+                   {link name: target})
+        """
+        root = lxml.etree.fromstring(comp.encode())
+        fields = {}
+        for fd in root.iter("field"):
+            path = []
+            parent = fd.getparent()
+            while parent is not None and parent.tag == "group":
+                path.insert(0, "%s:%s" % (parent.get("name"),
+                                          parent.get("type")))
+                parent = parent.getparent()
+            st = fd.find("strategy")
+            attrs = dict((ky, vl) for ky, vl in fd.attrib.items()
+                         if ky not in ["name", "type", "units"])
+            fields[fd.get("name")] = (
+                "/".join(path), st.get("mode") if st is not None else None,
+                fd.get("units"), attrs)
+        links = dict((lk.get("name"), lk.get("target"))
+                     for lk in root.iter("link"))
+        return fields, links
+
+    # sardana init mode with user data, #118
+    def test_create_dict_init_user_data(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+
+        entry = "$var.entryname#'scan'$var.serialno:NXentry"
+        upath = "%s/user_data:NXparameters" % entry
+        cpath = "%s/instrument:NXinstrument/collection:NXcollection" % entry
+        sources = [
+            {"name": "energy", "dtype": "float64", "shape": [],
+             "strategy": "INIT", "unit": "keV"},
+            {"name": "sample_name", "dtype": "str", "shape": [],
+             "strategy": "INIT", "nexus_type": "NX_CHAR"},
+            {"name": "positions", "dtype": "int32", "shape": [3],
+             "strategy": "INIT"},
+            {"name": "exp_c01", "dtype": "float64", "shape": [],
+             "unit": "s"},
+        ]
+
+        # default user data path, no links of init user data
+        dc = DynamicComponent(self._cf.dp)
+        dc.setStepDictDSources(sources)
+        dc.setLabelParams("{}", "{}", "{}", "{}", "{}")
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        fields, links = self.__fieldInfo(comp)
+        self.assertEqual(
+            fields,
+            {"energy": (upath, "INIT", "keV", {}),
+             "sample_name": (upath, "INIT", None, {"nexus_type": "NX_CHAR"}),
+             "positions": (upath, "INIT", None, {}),
+             "exp_c01": (cpath, "STEP", "s", {})})
+        root = lxml.etree.fromstring(comp.encode())
+        types = dict((fd.get("name"), fd.get("type"))
+                     for fd in root.iter("field"))
+        self.assertEqual(types, {"energy": "NX_FLOAT64",
+                                 "sample_name": "NX_CHAR",
+                                 "positions": "NX_INT32",
+                                 "exp_c01": "NX_FLOAT64"})
+        dims = dict((fd.get("name"), [
+            (dm.get("index"), dm.get("value")) for dm in fd.iter("dim")])
+            for fd in root.iter("field"))
+        self.assertEqual(dims["positions"], [("1", "3")])
+        self.assertEqual(dims["energy"], [])
+        self.assertEqual(list(links.keys()), ["exp_c01"])
+        records = dict((fd.get("name"),
+                        fd.find("datasource").get("type"))
+                       for fd in root.iter("field"))
+        self.assertEqual(
+            set(records.values()), set(["CLIENT"]))
+        dc.remove(cpname)
+
+        # custom user data path and links of init user data
+        mpath = "/$var.entryname#'scan'$var.serialno:NXentry/" \
+            "sample:NXsample/metadata:NXcollection"
+        dc = DynamicComponent(
+            self._cf.dp, defaultuserpath=mpath)
+        dc.setStepDictDSources(sources)
+        dc.setLabelParams("{}", "{}", "{}", "{}", "{}")
+        dc.setDefaultLinkPath(True, "", True)
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        fields, links = self.__fieldInfo(comp)
+        spath = "%s/sample:NXsample/metadata:NXcollection" % entry
+        self.assertEqual(
+            dict((ky, vl[:2]) for ky, vl in fields.items()),
+            {"energy": (spath, "INIT"),
+             "sample_name": (spath, "INIT"),
+             "positions": (spath, "INIT"),
+             "exp_c01": (cpath, "STEP")})
+        self.assertEqual(
+            sorted(links.keys()),
+            ["energy", "exp_c01", "positions", "sample_name"])
+        dc.remove(cpname)
+
+        # channel properties override the user data path, link and units
+        dc = DynamicComponent(self._cf.dp)
+        dc.setStepDictDSources(sources)
+        dc.setLabelParams(
+            json.dumps({"sample_name": "sname"}),
+            json.dumps({
+                "energy": "/$var.entryname#'scan'$var.serialno:NXentry/"
+                "instrument:NXinstrument/monochromator:NXmonochromator/"
+                "energy",
+                "sname": "/$var.entryname#'scan'$var.serialno:NXentry/"
+                "sample:NXsample/name"}),
+            json.dumps({"energy": True}),
+            "{}", "{}",
+            json.dumps({"energy": "eV"}))
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        fields, links = self.__fieldInfo(comp)
+        self.assertEqual(
+            fields["energy"][:3],
+            ("%s/instrument:NXinstrument/monochromator:NXmonochromator"
+             % entry, "INIT", "eV"))
+        self.assertEqual(
+            fields["name"][:2], ("%s/sample:NXsample" % entry, "INIT"))
+        self.assertEqual(fields["positions"][:2], (upath, "INIT"))
+        self.assertEqual(sorted(links.keys()), ["energy", "exp_c01"])
+        dc.remove(cpname)
+
     # constructor test
     # \brief It tests default settings
     def test_create_init_type_param(self):
