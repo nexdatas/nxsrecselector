@@ -1543,6 +1543,13 @@ class ProfileManager(object):
                 device = "/".join(spsource[1:-1])
                 attribute = spsource[-1]
                 exsource[source] = [host, port, device, attribute]
+            elif len(spsource) in [2, 4] and ":" not in spsource[0] \
+                    and all(spsource):
+                # sources of the default tango host,
+                # i.e. domain/family/member/attribute or alias/attribute
+                device = "/".join(spsource[:-1])
+                attribute = spsource[-1]
+                exsource[source] = [None, None, device, attribute]
             extangods.append(
                 [name, initsource, source, msource])
 

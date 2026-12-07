@@ -3,6 +3,7 @@
 	* fix deleteProfile for the configuration server module mode, i.e. ConfigDevice=module (#2)
 	* store the profile after SyncProfile or fetchProfile changes its preselection, also when CheckDescription is off or preselect does not change it (#7)
 	* accept ``dsname tangosource`` pairs separated by spaces, commas or semicolons in CreateDataSources, with ':' kept in sources, i.e. host:port, and raise an error for an odd number of items (#8)
+	* create datasources of tango sources without tango host, i.e. domain/family/member/attribute or alias/attribute of the default tango host, in CreateDataSources, synchronized snapshots, pool motors and tango channels of measurement groups, and report sources which cannot be created in CreateDataSources instead of skipping them silently (nxselector#77)
 	* add tests for CreateDataSources (#8), SyncSnapshot (#7), WritePoolMotorPositions (#76), the configuration server module mode (#2), also running the NXSRecSelector server, and for sardana user data in the INIT mode (#118)
 	* retry writing device properties in server tests with a longer timeout of the tango database (#251)
 

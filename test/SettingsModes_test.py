@@ -149,8 +149,6 @@ class SettingsModesTest(Settings_test.SettingsTest):
             "mylong": "tango://" + self.source("ScalarULong"),
             # source of an existing datasource without tango host
             "mylong2": self.source("ScalarLong"),
-            # without tango host, cannot be created
-            "myshort": "%s/ScalarShort" % self._device,
         }))
         dss = self.storedDataSources()
         self.assertEqual(
@@ -199,6 +197,41 @@ class SettingsModesTest(Settings_test.SettingsTest):
                 dsrecord(dss["fqdnlong"]),
                 ("fqdnlong", self._device, "ScalarULong", fqdn,
                  self._port, "__CLIENT__"))
+
+        # sources of the default tango host
+        rs.createDataSources(json.dumps({
+            "myshort": "%s/ScalarShort" % self._device,
+            "myalias": "myalias/ScalarShort",
+        }))
+        dss2 = self.storedDataSources()
+        self.assertEqual(
+            sorted(dss2.keys()),
+            sorted(list(dss.keys()) + ["myalias", "myshort"]))
+        self.assertEqual(
+            dsrecord(dss2["myshort"]),
+            ("myshort", self._device, "ScalarShort", None, None,
+             "__CLIENT__"))
+        self.assertEqual(
+            dsrecord(dss2["myalias"]),
+            ("myalias", "myalias", "ScalarShort", None, None,
+             "__CLIENT__"))
+        dss = dss2
+
+        # wrong sources are reported, the other datasources are created
+        with self.assertRaises(Exception) as cm:
+            rs.createDataSources(json.dumps({
+                "mybool": "%s/ScalarBoolean" % self._device,
+                "mybad": "ScalarBoolean",
+                "mybad2": "ttestp09/testts/ScalarBoolean",
+            }))
+        self.assertTrue("mybad: ScalarBoolean" in str(cm.exception))
+        self.assertTrue(
+            "mybad2: ttestp09/testts/ScalarBoolean" in str(cm.exception))
+        self.assertTrue("mybool" not in str(cm.exception))
+        dss2 = self.storedDataSources()
+        self.assertEqual(
+            sorted(dss2.keys()), sorted(list(dss.keys()) + ["mybool"]))
+        dss = dss2
 
         # empty arguments
         rs.createDataSources("{}")
@@ -369,7 +402,7 @@ class SettingsModesTest(Settings_test.SettingsTest):
             # motor with tango host, a datasource is created
             {"name": "mot01", "full_name": "tango://%s/motor/ctrl/1"
              % hostport},
-            # motor without tango host, no datasource is created
+            # motor without tango host, of the default tango host
             {"name": "mot02", "full_name": "motor/ctrl/2/Position"},
             # motor with an existing datasource used by a component
             {"name": "mot03", "full_name": "%s/motor/ctrl/3" % hostport},
@@ -414,7 +447,13 @@ class SettingsModesTest(Settings_test.SettingsTest):
             # all not muted motors are preselected
             self.assertEqual(
                 dss, {"mot01": None, "mot02": None, "mot03": None})
-            self.assertEqual(sorted(stored.keys()), ["mot01", "mot03"])
+            self.assertEqual(
+                sorted(stored.keys()), ["mot01", "mot02", "mot03"])
+            # datasource of the default tango host
+            self.assertEqual(
+                dsrecord(stored["mot02"]),
+                ("mot02", "motor/ctrl/2", "Position", None, None,
+                 "__CLIENT__"))
             self.assertEqual(
                 dsrecord(stored["mot01"]),
                 ("mot01", "motor/ctrl/1", "position", self._host,

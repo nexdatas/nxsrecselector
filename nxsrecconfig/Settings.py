@@ -1666,7 +1666,17 @@ class Settings(object):
                         % datasources)
                 jdss = dict(zip(lst[::2], lst[1::2]))
         tangods = [[name, name, source] for name, source in jdss.items()]
-        self.__profileManager.createDataSources(tangods)
+        jds = self.__profileManager.createDataSources(tangods)
+        failed = sorted("%s: %s" % (name, source)
+                        for name, source in jdss.items()
+                        if not jds.get(source))
+        if failed:
+            raise ValueError(
+                "CreateDataSources: cannot create datasources of %s, "
+                "sources should be tango attributes, e.g. "
+                "host:port/domain/family/member/attribute, "
+                "domain/family/member/attribute or alias/attribute"
+                % ", ".join(failed))
 
     def addStepDataSources(self, datasources):
         """ describe datasources
