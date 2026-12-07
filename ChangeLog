@@ -6,6 +6,7 @@
 	* create datasources of tango sources without tango host, i.e. domain/family/member/attribute or alias/attribute of the default tango host, in CreateDataSources, synchronized snapshots, pool motors and tango channels of measurement groups, and report sources which cannot be created in CreateDataSources instead of skipping them silently (nxselector#77)
 	* add tests for CreateDataSources (#8), SyncSnapshot (#7), WritePoolMotorPositions (#76), the configuration server module mode (#2), also running the NXSRecSelector server, and for sardana user data in the INIT mode (#118)
 	* retry writing device properties in server tests with a longer timeout of the tango database (#251)
+	* tagged as v4.19.1
 
 2026-12-07 Jan Kotanski <jankotan@gmail.com>
 	* persist the nexus_path channel property in measurement groups, i.e. update it from nexus_path of measurement group channels, without removing paths of other datasources (#142)

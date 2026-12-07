@@ -60,7 +60,7 @@ copyright = u'2012-2017 DESY, Jan Kotanski <jkotan@mail.desy.de>' \
 # The short X.Y version.
 version = '4.19'
 # The full version, including alpha/beta/rc tags.
-release = '4.19.0'
+release = '4.19.1'
 
 try:
     sys.path.insert(0, os.path.abspath("../"))
@@ -254,8 +254,9 @@ if os.getenv("NXSCONFIGSERVER_HIDE_VERSIONS") != 'TRUE':
     html_sidebars['**'].append('versions.html')
 
 html_context = {
-    "current_version": "v4.19.0",
+    "current_version": "v4.19.1",
     "docs_versions": [
+        "v4.19.1",
         "v4.19.0",
         "v4.18.0",
         "v4.17.0",
