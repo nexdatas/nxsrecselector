@@ -3,6 +3,9 @@
 	* add units of channels to fields of dynamic components, i.e. data_units of measurement group channels reported by sardana, by default units of their attributes (#141)
 	* add the data_units channel property, i.e. units of fields in dynamic components which override units of channels, also of datasources outside the measurement group, persisted as data_units of measurement group channels (#141)
 	* add the plot_type channel property, i.e. Spectrum (1) or Image (2) instead of the default plot type of the channel shape, with plot axes of the plot type, persisted as plot_type of measurement group channels (selector#2)
+	* keep dtypes of INIT and FINAL fields, e.g. float32 or uint8, in h5maps of BLISS scans, which store values of the scan metadata as int64 or float64, and report fields of profiles which BLISS provides itself
+	* copy all group attributes of profiles to h5maps of BLISS scans, without overwriting attributes of BLISS
+	* install the h5map hook of NXSScanMeta also without links, i.e. the h5map option of register, which is skipped for BLISS without h5maps
 	* tagged as v4.19.0
 
 2026-12-05 Jan Kotanski <jankotan@gmail.com>

@@ -40,8 +40,16 @@ The STEP fields are provided by
 
 Overlays are trees of h5map-like dictionaries with groups and
 ``{"type": "step", "stream": <stream name>}`` items.
+
+BLISS stores values of the scan metadata, i.e. of INIT and FINAL fields,
+as int64, float64, bool or str.  The hook replaces them by typed h5map
+items of the profile, e.g. float32 or uint8, if the values are the same,
+and reports fields which BLISS provides itself.  The hook needs BLISS with
+h5maps, i.e. blissdata >= 2.1, older versions are not changed.
 """
 
+import base64
+import copy
 import logging
 import posixpath
 
@@ -59,6 +67,13 @@ _HOOK = []
 #:   given by their values
 H5TYPES = {"group", "dataset", "external_binary_dataset", "soft_link",
            "external_link", "virtual_dataset"}
+
+#: (:obj:`set` <:obj:`str`>) dtypes of untyped h5map values, i.e. dtypes
+#:   which BLISS keeps for values of the scan metadata
+RAW_DTYPES = {"int64", "float64", "bool"}
+
+#: (:obj:`set` <:obj:`str`>) types of typed h5map data items
+TYPED_ITEMS = {"inline", "inline_b64"}
 
 
 def _get(item, key, default=None):
@@ -243,11 +258,143 @@ def _streamTree(group, entry, path, streams):
     if not children:
         return None
     attributes = {}
-    nxclass = attributeValue(
-        (group.get("attributes") or {}).get("NX_class"))
-    if nxclass:
-        attributes["NX_class"] = str(nxclass)
+    for aname, avalue in (group.get("attributes") or {}).items():
+        avalue = attributeValue(avalue)
+        if avalue is not None:
+            attributes[aname] = avalue
     return {"type": "group", "attributes": attributes, "children": children}
+
+
+def entryFields(h5map):
+    """ provides values of datasets and attributes of NXentry groups
+
+    The values are h5map data items, e.g. typed ``inline`` items,
+    of datasets which are not streams or virtual datasets.
+
+    :param h5map: h5map of a file root exported by the nxstools h5map writer
+    :type h5map: :obj:`dict` <:obj:`str`, `any`>
+    :returns: data items by paths relative to the entries, attributes
+              with ``<path>@<name>`` keys
+    :rtype: :obj:`dict` <:obj:`str`, `any`>
+    """
+    fields = {}
+    for child in (h5map.get("children") or {}).values():
+        if child.get("type") == "group" and attributeValue(
+                (child.get("attributes") or {}).get("NX_class")) \
+                == "NXentry":
+            _collectFields(child, "", fields)
+    return fields
+
+
+def _collectFields(group, path, fields):
+    """ collects values of datasets and attributes of a group
+
+    :param group: h5map group
+    :type group: :obj:`dict` <:obj:`str`, `any`>
+    :param path: group path relative to the entry
+    :type path: :obj:`str`
+    :param fields: data items by paths relative to the entry
+    :type fields: :obj:`dict` <:obj:`str`, `any`>
+    """
+    if path:
+        # attributes of the entry are not exported
+        for aname, avalue in (group.get("attributes") or {}).items():
+            fields["%s@%s" % (path, aname)] = avalue
+    for name, child in (group.get("children") or {}).items():
+        cpath = "%s/%s" % (path, name) if path else name
+        tp = child.get("type") if isinstance(child, dict) else None
+        if tp == "group":
+            _collectFields(child, cpath, fields)
+        elif tp == "dataset" or tp not in H5TYPES:
+            value = child.get("value") if tp == "dataset" else child
+            if not isinstance(value, dict) or value.get("type") in \
+                    TYPED_ITEMS:
+                fields[cpath] = value
+            if tp == "dataset":
+                for aname, avalue in (child.get("attributes") or {}).items():
+                    fields["%s@%s" % (cpath, aname)] = avalue
+
+
+def dataArray(item):
+    """ provides the value of an h5map data item
+
+    :param item: h5map data item, i.e. a value, a dictionary or a model
+    :type item: `any`
+    :returns: value or None if it is not given by the item
+    :rtype: :class:`numpy.ndarray`
+    """
+    try:
+        if item is None:
+            return None
+        if isinstance(item, dict):
+            tp = item.get("type")
+            if tp == "inline":
+                return numpy.array(item.get("value"), dtype=item["dtype"])
+            if tp == "inline_b64":
+                value = item.get("value")
+                if isinstance(value, str):
+                    value = base64.b64decode(value)
+                array = numpy.frombuffer(value, dtype=item["dtype"])
+                shape = item.get("shape")
+                return array.reshape(shape) if shape is not None else array
+            if tp == "dataset":
+                return dataArray(item.get("value"))
+            return None
+        if hasattr(item, "decode") and not isinstance(item, bytes):
+            return numpy.asarray(item.decode())
+        if getattr(item, "type", None) == "dataset":
+            return dataArray(item.value)
+        if hasattr(item, "root"):
+            return numpy.asarray(item.root)
+        if hasattr(item, "type"):
+            return None
+        return numpy.asarray(item)
+    except Exception:
+        return None
+
+
+def sameValues(first, second):
+    """ checks if two values are equal
+
+    :param first: first value
+    :type first: :class:`numpy.ndarray`
+    :param second: second value
+    :type second: :class:`numpy.ndarray`
+    :returns: True if the values are equal
+    :rtype: :obj:`bool`
+    """
+    def plain(array):
+        if array.dtype.kind == "S":
+            return numpy.char.decode(array)
+        if array.dtype.kind == "O":
+            return numpy.array(
+                [it.decode() if isinstance(it, bytes) else it
+                 for it in array.ravel()]).reshape(array.shape)
+        return array
+    try:
+        first, second = plain(first), plain(second)
+        if first.shape != second.shape:
+            return False
+        return bool(numpy.array_equal(first, second))
+    except Exception:
+        return False
+
+
+def typedItem(item):
+    """ checks if an h5map data item has a dtype which BLISS does not keep
+
+    :param item: h5map data item
+    :type item: `any`
+    :returns: True for numerical typed items of dtypes not kept by BLISS
+    :rtype: :obj:`bool`
+    """
+    if not isinstance(item, dict) or item.get("type") not in TYPED_ITEMS:
+        return False
+    try:
+        dtype = numpy.dtype(item.get("dtype"))
+    except Exception:
+        return False
+    return dtype.kind in "biuf" and dtype.name not in RAW_DTYPES
 
 
 def itemPaths(group, path=""):
@@ -340,6 +487,26 @@ class DictItems(object):
         """
         return {"type": "soft_link", "target_path": target}
 
+    def attribute(self, value):
+        """ creates an attribute value
+
+        :param value: attribute value
+        :type value: `any`
+        :returns: h5map attribute value
+        :rtype: `any`
+        """
+        return value
+
+    def data(self, item):
+        """ creates a typed data item
+
+        :param item: h5map data item as a dictionary
+        :type item: :obj:`dict` <:obj:`str`, `any`>
+        :returns: h5map data item
+        :rtype: :obj:`dict` <:obj:`str`, `any`>
+        """
+        return copy.deepcopy(item)
+
 
 class ModelItems(object):
 
@@ -380,6 +547,32 @@ class ModelItems(object):
         """
         return self.module.SoftLink(target_path=target)
 
+    def attribute(self, value):
+        """ creates an attribute value
+
+        :param value: attribute value
+        :type value: `any`
+        :returns: h5map attribute value
+        :rtype: :class:`blissdata.h5map.InlineRaw`
+        """
+        return self.module.InlineRaw(value)
+
+    def data(self, item):
+        """ creates a typed data item
+
+        :param item: h5map data item as a dictionary
+        :type item: :obj:`dict` <:obj:`str`, `any`>
+        :returns: h5map data item
+        :rtype: :class:`blissdata.h5map.Inline` or
+                :class:`blissdata.h5map.InlineBase64`
+        """
+        adapter = getattr(self.module, "DataItem", None)
+        if adapter is not None:
+            return adapter.validate_python(item)
+        if item.get("type") == "inline":
+            return self.module.Inline(**item)
+        return self.module.InlineBase64(**item)
+
 
 def applyOverlay(group, overlay, streams, datasets, path="", log=None,
                  items=None):
@@ -419,8 +612,19 @@ def applyOverlay(group, overlay, streams, datasets, path="", log=None,
                     children[name] = child
                 added += nadded
             elif itemType(child) == "group":
-                added += applyOverlay(
+                nadded = applyOverlay(
                     child, item, streams, datasets, cpath, log, items)
+                added += nadded
+                if nadded:
+                    # attributes of the profile which BLISS does not set
+                    attrs = _get(child, "attributes")
+                    for aname, avalue in (
+                            item.get("attributes") or {}).items():
+                        if attrs is not None and aname not in attrs:
+                            try:
+                                attrs[aname] = items.attribute(avalue)
+                            except Exception:
+                                pass
             elif log:
                 log.debug("nxsrecconfig: %s exists, skipped" % cpath)
         elif name not in children:
@@ -458,6 +662,89 @@ def addProfileLinks(mapping, overlay, log=None, items=None):
     return added
 
 
+def applyFields(mapping, fields, log=None, items=None, reported=None):
+    """ keeps dtypes of profile fields in NXentry groups of an h5map
+
+    BLISS stores scan metadata values as int64, float64, bool or str.
+    Values of datasets and attributes of the profile, i.e. of INIT and
+    FINAL fields, are replaced by their typed items if their values are
+    the same.  Different values of the profile are reported, BLISS keeps
+    its own items at the same paths.
+
+    :param mapping: h5map of the scan file
+    :type mapping: :obj:`dict` or :class:`blissdata.h5map.Group`
+    :param fields: data items of the profile by paths relative to the
+                   entry, attributes with ``<path>@<name>`` keys
+    :type fields: :obj:`dict` <:obj:`str`, `any`>
+    :param log: logger
+    :type log: :class:`logging.Logger`
+    :param items: item factory, :class:`DictItems` if None
+    :type items: :class:`DictItems` or :class:`ModelItems`
+    :param reported: paths of already reported fields
+    :type reported: :obj:`set` <:obj:`str`>
+    :returns: number of typed items
+    :rtype: :obj:`int`
+    """
+    items = items or DictItems()
+    reported = reported if reported is not None else set()
+    typed = 0
+    for ename, entry in (_get(mapping, "children") or {}).items():
+        if itemType(entry) != "group" or attributeValue(
+                (_get(entry, "attributes") or {}).get("NX_class")) \
+                != "NXentry":
+            continue
+        for path, item in fields.items():
+            fpath, _, aname = path.partition("@")
+            parent, name, node = None, None, entry
+            for nm in [nm for nm in fpath.split("/") if nm]:
+                children = _get(node, "children") \
+                    if itemType(node) == "group" else None
+                if not children or nm not in children:
+                    node = None
+                    break
+                parent, name, node = children, nm, children[nm]
+            if node is None:
+                continue
+            tp = itemType(node)
+            if aname:
+                attrs = _get(node, "attributes") \
+                    if tp in ("group", "dataset") else None
+                if not attrs or aname not in attrs:
+                    continue
+                current = attrs[aname]
+            elif tp != "dataset":
+                continue
+            elif _get(node, "type") == "dataset":
+                current = _get(node, "value")
+            else:
+                current = node
+            ours, theirs = dataArray(item), dataArray(current)
+            if ours is None or theirs is None:
+                continue
+            if not sameValues(ours, theirs):
+                key = "/%s/%s" % (ename, path)
+                if log and key not in reported:
+                    log.warning(
+                        "nxsrecconfig: %s of the NeXus profile is not "
+                        "written, BLISS provides it" % key)
+                reported.add(key)
+                continue
+            if not typedItem(item):
+                continue
+            new = items.data(item)
+            if aname:
+                attrs[aname] = new
+            elif _get(node, "type") == "dataset":
+                if isinstance(node, dict):
+                    node["value"] = new
+                else:
+                    node.value = new
+            else:
+                parent[name] = new
+            typed += 1
+    return typed
+
+
 def scanKey(scan_info):
     """ provides the key of a scan
 
@@ -485,6 +772,10 @@ class NXSH5MapHook(object):
         self.log = log or logging.getLogger("nxsrecconfig")
         #: (:obj:`dict` <:obj:`tuple`, :obj:`dict`>) overlays by scans
         self.overlays = {}
+        #: (:obj:`dict` <:obj:`tuple`, :obj:`dict`>) profile fields by scans
+        self.fields = {}
+        #: (:obj:`dict` <:obj:`tuple`, :obj:`set`>) reported fields by scans
+        self.reported = {}
         #: (callable) the original h5map generator
         self.original = None
         #: (:obj:`module`) module of the h5map generator
@@ -507,8 +798,41 @@ class NXSH5MapHook(object):
         else:
             self.overlays.pop(key, None)
 
+    def setFields(self, scan_info, fields, update=False):
+        """ sets values of INIT and FINAL fields of the profile of a scan
+
+        :param scan_info: scan info
+        :type scan_info: :obj:`dict` <:obj:`str`, `any`>
+        :param fields: data items by paths relative to the entry,
+                       see :func:`entryFields`
+        :type fields: :obj:`dict` <:obj:`str`, `any`>
+        :param update: add the fields to the fields of the scan,
+                       e.g. FINAL fields at the end of the scan
+        :type update: :obj:`bool`
+        """
+        key = scanKey(scan_info)
+        if update and key in self.fields:
+            self.fields[key].update(fields or {})
+        elif fields:
+            self.fields[key] = dict(fields)
+            self.reported.pop(key, None)
+        else:
+            self.fields.pop(key, None)
+
+    def clear(self, scan_info):
+        """ removes overlay and fields of a scan
+
+        :param scan_info: scan info
+        :type scan_info: :obj:`dict` <:obj:`str`, `any`>
+        """
+        key = scanKey(scan_info)
+        self.overlays.pop(key, None)
+        self.fields.pop(key, None)
+        self.reported.pop(key, None)
+
     def apply(self, scan_info, mappings, end=None):
-        """ adds profile links to the h5maps of a scan
+        """ adds profile links to the h5maps of a scan and keeps
+        dtypes of the profile fields
 
         :param scan_info: scan info
         :type scan_info: :obj:`dict` <:obj:`str`, `any`>
@@ -523,12 +847,14 @@ class NXSH5MapHook(object):
         """
         key = scanKey(scan_info)
         overlay = self.overlays.get(key)
+        fields = self.fields.get(key)
+        reported = self.reported.setdefault(key, set())
         if end is None:
             end = "end_reason" in scan_info
         if end:
             # the last h5map of the scan
-            self.overlays.pop(key, None)
-        if not overlay:
+            self.clear(scan_info)
+        if not overlay and not fields:
             return mappings
         for filename in list(mappings.keys()):
             if posixpath.normpath(str(filename)) != key[0]:
@@ -536,7 +862,10 @@ class NXSH5MapHook(object):
             mapping = mappings[filename]
             items = DictItems() if isinstance(mapping, dict) \
                 else ModelItems()
-            addProfileLinks(mapping, overlay, self.log, items)
+            if fields:
+                applyFields(mapping, fields, self.log, items, reported)
+            if overlay:
+                addProfileLinks(mapping, overlay, self.log, items)
         return mappings
 
     def blissHook(self, scan, mappings, timing):
@@ -561,7 +890,7 @@ class NXSH5MapHook(object):
             self.log.warning(
                 "nxsrecconfig: profile links cannot be added: %s" % e)
             if end:
-                self.overlays.pop(scanKey(scan_info), None)
+                self.clear(scan_info)
             return mappings
 
     def __call__(self, scan_info, *args, **kwargs):
