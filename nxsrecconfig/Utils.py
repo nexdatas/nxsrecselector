@@ -39,6 +39,9 @@ from .TangoHosts import tangoHostError
 
 #: (:obj:`bool`) tango bug #213 flag related to EncodedAttributes in python3
 PYTG_BUG_213 = False
+
+#: (:obj:`list` <:obj:`str`>) units of attributes without units
+DEFAULT_UNITS = [None, "", "No unit"]
 try:
     PYTGMAJOR, PYTGMINOR, PYTGPATCH = list(
         map(int, tango.__version__.split(".")[:3]))

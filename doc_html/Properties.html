@@ -25,10 +25,22 @@
 		<td> 20 <br> </td>
 	</tr>
 	<tr>
+		<td> Backend </td>
+		<td> scan backend, i.e. sardana, bliss or null (without scan control system) </td>
+		<td> String </td>
+		<td> sardana <br> </td>
+	</tr>
+	<tr>
 		<td> PoolBlacklist </td>
 		<td> blacklist of pools </td>
 		<td> String[] </td>
 		<td> none </td>
+	</tr>
+	<tr>
+		<td> TangoHostTimeout </td>
+		<td> timeout in seconds of probing other tango hosts before their devices are checked, 0 switches it off </td>
+		<td> double </td>
+		<td> 2.0 <br> </td>
 	</tr>
 	<tr>
 		<td> TimerFilters </td>
@@ -177,7 +189,7 @@
 		<td> False <br> </td>
 	</tr>
 	<tr>
-		<td> MutedMotorFilers </td>
+		<td> MutedMotorFilters </td>
 		<td> list of muted motor filters </td>
 		<td> String[] </td>
 		<td> none </td>

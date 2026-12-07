@@ -1758,7 +1758,8 @@ class Settings(object):
             self.channelProperties("nexus_path"),
             json.dumps(links),
             self.channelProperties("data_type"),
-            self.channelProperties("shape"))
+            self.channelProperties("shape"),
+            self.channelProperties("data_units"))
         dcpcreator.setDefaultLinkPath(
             bool(self.__selector["DefaultDynamicLinks"]),
             Utils.tostr(self.__selector["DefaultDynamicPath"]))

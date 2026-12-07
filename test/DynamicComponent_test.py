@@ -2399,6 +2399,48 @@ class DynamicComponentTest(unittest.TestCase):
             comp = self._cf.dp.Components([cpname])[0]
             self.assertEqual(cps["type"] % nxstp, comp)
 
+    def test_create_units_param(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+
+        def fieldunits(comp):
+            root = lxml.etree.fromstring(comp.encode())
+            return dict((fd.get("name"), fd.get("units"))
+                        for fd in root.iter("field"))
+
+        dc = DynamicComponent(self._cf.dp)
+        # sardana channels: units of the channel description
+        dc.setStepDictDSources([
+            {"name": "ds1", "dtype": "float64", "unit": "mm"},
+            {"name": "ds2", "dtype": "float64", "unit": "mm"},
+            {"name": "ds3", "dtype": "float64"}])
+        dc.setLabelParams("{}", "{}", "{}", "{}", "{}")
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        self.assertEqual(fieldunits(comp),
+                         {"ds1": "mm", "ds2": "mm", "ds3": None})
+        dc.remove(cpname)
+
+        # data_units channel properties, also of labels
+        dc.setLabelParams(
+            json.dumps({"ds2": "lds2"}), "{}", "{}", "{}", "{}",
+            json.dumps({"ds1": "um", "lds2": "deg", "ds3": "s"}))
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        self.assertEqual(fieldunits(comp),
+                         {"ds1": "um", "ds2": "deg", "ds3": "s"})
+        dc.remove(cpname)
+
+        # other datasources
+        dc = DynamicComponent(self._cf.dp)
+        dc.setStepDSources(["ds4", "ds5"])
+        dc.setLabelParams("{}", "{}", "{}", "{}", "{}",
+                          json.dumps({"ds4": "eV"}))
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        self.assertEqual(fieldunits(comp), {"ds4": "eV", "ds5": None})
+        dc.remove(cpname)
+
     # constructor test
     # \brief It tests default settings
     def test_create_init_type_param(self):

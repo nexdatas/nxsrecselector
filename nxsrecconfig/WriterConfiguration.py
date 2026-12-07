@@ -38,6 +38,7 @@ except Exception:
     import PyTango as tango
 
 from .TangoHosts import tangoHostError
+from .Utils import DEFAULT_UNITS
 
 
 class NumpyEncoder(json.JSONEncoder):
@@ -434,6 +435,11 @@ class WriterConfiguration(object):
                 mdd["shape"] = _item(dd, "shape")
                 mdd["dtype"] = _item(dd, "dtype")
                 mdd["strategy"] = 'STEP'
+                # units of the channel, i.e. data_units of the measurement
+                # group, by default units of the channel attribute
+                units = _optional_item(dd, "data_units")
+                if units not in DEFAULT_UNITS:
+                    mdd["unit"] = str(units)
                 self.__addValueRef(mdd, dd, alias)
                 lddict.append(mdd)
         fields = {}
@@ -542,6 +548,7 @@ class WriterConfiguration(object):
             # one reference string per scan point instead of a frame
             mdd["shape"] = []
             mdd["dtype"] = "string"
+            mdd.pop("unit", None)
 
     def __frameDType(self, mdd):
         """ provides the dtype of frames referenced by channel values

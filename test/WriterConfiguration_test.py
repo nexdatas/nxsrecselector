@@ -494,6 +494,39 @@ class ValueRefTest(unittest.TestCase):
         self.assertEqual(len(infos), 1)
         self.assertTrue("image" in infos[0] and "strings" in infos[0])
 
+    def test_channel_units(self):
+        # units of the channel, i.e. data_units of the measurement group
+        for units in ["mm", "keV"]:
+            desc = Desc("ct/counter", [], "float64")
+            desc.data_units = units
+            self.assertEqual(self.channels(desc=desc)["unit"], units)
+            ch = self.channels(desc={"name": "ct/counter", "shape": [],
+                                     "dtype": "float64",
+                                     "data_units": units})
+            self.assertEqual(ch["unit"], units)
+        # attributes without units and descriptions without data_units
+        for units in [None, "", "No unit"]:
+            desc = Desc("ct/counter", [], "float64")
+            desc.data_units = units
+            self.assertTrue("unit" not in self.channels(desc=desc))
+        self.assertTrue(
+            "unit" not in self.channels(desc=Desc("ct/counter")))
+
+    def test_string_references_without_units(self):
+        props = json.dumps({"value_ref_enabled": {"image": True},
+                            "value_ref_pattern": {"image": "file:///a.tif"}})
+        desc = Desc("lima/image", [512, 256], "uint16")
+        desc.data_units = "counts"
+        ch = self.channels({"ChannelProperties": props}, desc=desc)
+        self.assertEqual(ch["dtype"], "string")
+        self.assertTrue("unit" not in ch)
+        # frames of virtual datasets keep their units
+        props = json.dumps({"value_ref_enabled": {"image": True},
+                            "value_ref_pattern": {"image": self.H5REF}})
+        ch = self.channels({"ChannelProperties": props}, desc=desc)
+        self.assertTrue(valueRefVDS(ch))
+        self.assertEqual(ch["unit"], "counts")
+
     def test_frame_dtype_from_value_attribute(self):
         """ sardana reports the ValueRef dtype, i.e. str, when the
         measurement group does not store the channel dtype """

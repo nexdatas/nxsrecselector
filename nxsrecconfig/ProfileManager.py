@@ -21,7 +21,7 @@
 
 import json
 
-from .Utils import TangoUtils, PoolUtils, Utils
+from .Utils import TangoUtils, PoolUtils, Utils, DEFAULT_UNITS
 from .Describer import Describer
 
 try:
@@ -749,8 +749,8 @@ class ProfileManager(object):
             if "conditioning" in props.keys() else {}
         instrument = props["instrument"] \
             if "instrument" in props.keys() else {}
-        # nexus_path = props["nexus_path"] \
-        #     if "nexus_path" in props.keys() else {}
+        nexus_path = props.get("nexus_path") or {}
+        data_units = props.get("data_units") or {}
         normalization = props["normalization"] \
             if "normalization" in props.keys() else {}
         output = props["output"] \
@@ -784,12 +784,12 @@ class ProfileManager(object):
                 if al in conditioning.keys() else u'',
                 instrument[al]
                 if al in instrument.keys() else None,
-                # nexus_path[al]
-                # if al in nexus_path.keys() else u'',
                 normalization[al]
                 if al in normalization.keys() else 0,
                 output[al]
                 if al in output.keys() else True,
+                nexus_path.get(al) or u'',
+                data_units.get(al) or u'',
             )
             if self.masterTimerFirst and al == timer:
                 index = curindex
@@ -836,7 +836,8 @@ class ProfileManager(object):
         valuerefpattern = {}
         conditioning = {}
         instrument = {}
-        # nexus_path = {}
+        nexus_path = {}
+        data_units = {}
         normalization = {}
         output = {}
         self.__clearChannels(dsg, hel, compdatasources)
@@ -848,11 +849,11 @@ class ProfileManager(object):
             tangods = self.__readChannels(
                 conf, timers, dsg, hel, synchronizer, synchronization, idch,
                 valuerefenabled, valuerefpattern, conditioning, instrument,
-                normalization, output
-                # , nexus_path
+                normalization, output, nexus_path, data_units
             )
             self.__readTangoChannels(
-                conf, tangods, dsg, hel, synchronizer, synchronization)
+                conf, tangods, dsg, hel, synchronizer, synchronization,
+                nexus_path=nexus_path, data_units=data_units)
             otimers = self.__reorderTimers(conf, timers, dsg, hel, avtimers)
             ochs = self.__reorderChannels(idch)
 
@@ -863,7 +864,14 @@ class ProfileManager(object):
         props["value_ref_pattern"] = valuerefpattern
         props["conditioning"] = conditioning
         props["instrument"] = instrument
-        # props["nexus_path"] = nexus_path
+        # nexus_path and data_units are also used by datasources outside
+        # the measurement group, so they are updated and not replaced
+        for pname, pvalues in [("nexus_path", nexus_path),
+                               ("data_units", data_units)]:
+            if pvalues:
+                if not isinstance(props.get(pname), dict):
+                    props[pname] = {}
+                props[pname].update(pvalues)
         props["normalization"] = normalization
         props["output"] = output
 
@@ -936,8 +944,8 @@ class ProfileManager(object):
                        synchronization, idch=None, valuerefenabled=None,
                        valuerefpattern=None, conditioning=None,
                        instrument=None,
-                       normalization=None, output=None
-                       # , nexus_path=u''
+                       normalization=None, output=None,
+                       nexus_path=None, data_units=None
                        ):
         """ reads channels from mntgrp configutation
 
@@ -968,6 +976,10 @@ class ProfileManager(object):
         :type normalization: :obj:`dict` <:obj:`int`, :obj:`str`>
         :param output: channel output
         :type output: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param nexus_path: channel nexus path
+        :type nexus_path: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param data_units: channel data units
+        :type data_units: :obj:`dict` <:obj:`int`, :obj:`str`>
         :returns: tango datasources list with elements (name, label, source)
         :rtype: :obj:`list` < [:obj:`str` , :obj:`str` , :obj:`str` ] >
         """
@@ -1023,11 +1035,8 @@ class ProfileManager(object):
                                 ch["instrument"] is not None:
                             instrument[ch['name']] = \
                                 ch["instrument"]
-                        # if nexus_path is not None and \
-                        #         'nexus_path' in ch and \
-                        #         ch["nexus_path"] is not None:
-                        #     nexus_path[ch['name']] = \
-                        #         ch["nexus_path"]
+                        self.__readPathUnits(
+                            ch, ch['name'], nexus_path, data_units)
                         if normalization is not None and \
                                 'normalization' in ch and \
                                 ch["normalization"] is not None \
@@ -1049,8 +1058,29 @@ class ProfileManager(object):
                                 ctrl['synchronization']
         return tangods
 
+    @classmethod
+    def __readPathUnits(cls, ch, name, nexus_path=None, data_units=None):
+        """ reads nexus_path and data_units of a mntgrp channel,
+        i.e. values set in the profile, without empty or default ones
+
+        :param ch: mntgrp channel configuration
+        :type ch: :obj:`dict` <:obj:`str`, `any`>
+        :param name: channel name in the profile
+        :type name: :obj:`str`
+        :param nexus_path: channel nexus path
+        :type nexus_path: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param data_units: channel data units
+        :type data_units: :obj:`dict` <:obj:`int`, :obj:`str`>
+        """
+        if nexus_path is not None and ch.get("nexus_path"):
+            nexus_path[name] = ch["nexus_path"]
+        if data_units is not None and \
+                ch.get("data_units") not in DEFAULT_UNITS:
+            data_units[name] = ch["data_units"]
+
     def __readTangoChannels(self, conf, tangods, dsg, hel, synchronizer,
-                            synchronization, idch=None):
+                            synchronization, idch=None,
+                            nexus_path=None, data_units=None):
         """ reads Tango channels from mntgrp configutation
 
         :param conf: mntgrp configuration
@@ -1068,6 +1098,10 @@ class ProfileManager(object):
         :type idch: :obj:`dict` <:obj:`int`, :obj:`str`>
         :param hel: list of hidden elements
         :type hel: :obj:`list` <:obj:`str`>
+        :param nexus_path: channel nexus path
+        :type nexus_path: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param data_units: channel data units
+        :type data_units: :obj:`dict` <:obj:`int`, :obj:`str`>
         """
         if tangods and NXSTOOLS:
             jds = self.createDataSources(tangods, dsg)
@@ -1091,6 +1125,8 @@ class ProfileManager(object):
                                     hel.remove(name)
                                 if idch is not None and 'index' in ch:
                                     idch[int(ch["index"])] = ch['name']
+                                self.__readPathUnits(
+                                    ch, name, nexus_path, data_units)
                                 if 'synchronizer' in ctrl and \
                                    ctrl['synchronizer'].lower() != 'software':
                                     synchronizer[name] = \
@@ -1559,8 +1595,8 @@ class ProfileManager(object):
                     valuerefpattern=None,
                     conditioning=u'',
                     instrument=None,
-                    normalization=0, output=True
-                    # , nexus_path=u''
+                    normalization=0, output=True,
+                    nexus_path=u'', data_units=u''
                     ):
         """ adds device into configuration dictionary
 
@@ -1594,6 +1630,10 @@ class ProfileManager(object):
         :type normalization: :obj:`str`
         :param output: output
         :type output: :obj:`str`
+        :param nexus_path: nexus path
+        :type nexus_path: :obj:`str`
+        :param data_units: data units, units of the attribute if empty
+        :type data_units: :obj:`str`
         :returns: next device index
         :rtype: :obj:`int`
         """
@@ -1618,8 +1658,8 @@ class ProfileManager(object):
                                       valuerefpattern,
                                       conditioning,
                                       instrument,
-                                      normalization, output
-                                      # , nexus_path
+                                      normalization, output,
+                                      nexus_path, data_units
                                       )
         else:
             describer = Describer(self.__configServer)
@@ -1631,7 +1671,7 @@ class ProfileManager(object):
                     self.__addController(cnf, ctrl, fulltimer)
                     index = self.__addTangoChannel(
                         cnf, ctrl, device, Utils.tostr(js["record"]),
-                        dontdisplay, index)
+                        dontdisplay, index, nexus_path, data_units)
         synchronization = synchronization or None
         synchronizer = synchronizer or None
         if synchronization is not None:
@@ -1711,8 +1751,8 @@ class ProfileManager(object):
                      source, valuerefenabled=None, valuerefpattern=None,
                      conditioning=u'',
                      instrument=None,
-                     normalization=0, output=True
-                     # , nexus_path=u''
+                     normalization=0, output=True,
+                     nexus_path=u'', data_units=u''
                      ):
         """ adds channel into mngrp configuration dictionary
 
@@ -1742,6 +1782,10 @@ class ProfileManager(object):
         :type normalization: :obj:`str`
         :param output: output
         :type output: :obj:`str`
+        :param nexus_path: nexus path
+        :type nexus_path: :obj:`str`
+        :param data_units: data units, units of the attribute if empty
+        :type data_units: :obj:`str`
         :returns: next index
         :rtype: :obj:`int`
         """
@@ -1760,7 +1804,7 @@ class ProfileManager(object):
             dct['_unit_id'] = u'0'
             dct['conditioning'] = conditioning
             dct['data_type'] = dt
-            dct['data_units'] = ut
+            dct['data_units'] = data_units or ut
             dct['enabled'] = True
             dct['full_name'] = fullname
             dct['index'] = index
@@ -1768,7 +1812,7 @@ class ProfileManager(object):
             dct['instrument'] = instrument
             dct['label'] = Utils.tostr(device)
             dct['name'] = Utils.tostr(device)
-            dct['nexus_path'] = u''
+            dct['nexus_path'] = nexus_path or u''
             dct['normalization'] = normalization
             dct['output'] = output
             dct['shape'] = shp
@@ -1802,7 +1846,8 @@ class ProfileManager(object):
         return index
 
     @classmethod
-    def __addTangoChannel(cls, cnf, ctrl, device, record, dontdisplay, index):
+    def __addTangoChannel(cls, cnf, ctrl, device, record, dontdisplay, index,
+                          nexus_path=u'', data_units=u''):
         """ adds tango channel into mntgrp configuration dictionary
 
         :param cnf: mntgrp configuration dictionary
@@ -1817,6 +1862,10 @@ class ProfileManager(object):
         :type dontdisplay: :obj:`list` <:obj:`str`>
         :param index: channel index
         :type index: :obj:`int`
+        :param nexus_path: nexus path
+        :type nexus_path: :obj:`str`
+        :param data_units: data units, units of the attribute if empty
+        :type data_units: :obj:`str`
         :returns: next index
         :rtype: :obj:`int`
         """
@@ -1840,7 +1889,7 @@ class ProfileManager(object):
             dct['_unit_id'] = u'0'
             dct['conditioning'] = u''
             dct['data_type'] = dt
-            dct['data_units'] = ut
+            dct['data_units'] = data_units or ut
             dct['enabled'] = True
             dct['full_name'] = fullname
             dct['index'] = index
@@ -1848,7 +1897,7 @@ class ProfileManager(object):
             dct['instrument'] = None
             dct['label'] = Utils.tostr(label)
             dct['name'] = Utils.tostr(device)
-            dct['nexus_path'] = u''
+            dct['nexus_path'] = nexus_path or u''
             dct['normalization'] = 0
             dct['output'] = True
             dct['shape'] = shp
