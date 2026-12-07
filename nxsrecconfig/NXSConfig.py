@@ -115,6 +115,10 @@ class NXSRecSelector(tango.LatestDeviceImpl):
         self.__stg.poolBlacklist = self.PoolBlacklist or []
         if self.TangoHostTimeout is not None:
             self.__stg.tangoHostTimeout = float(self.TangoHostTimeout)
+        try:
+            self.__stg.stepAttributes = self.StepAttributes or "target"
+        except ValueError as e:
+            self.warn_stream(str(e))
         self.__stg.timerFilters = self.TimerFilters or [
             "*dgg*", "*/timer/*", "*/ctctrl0*"]
         self.__stg.masterTimerFirst = bool(self.MasterTimerFirst)
@@ -198,6 +202,15 @@ class NXSRecSelector(tango.LatestDeviceImpl):
         """
         self.debug_stream("In read_MacroServer()")
         attr.set_value(self.__stg.macroServer)
+
+    def read_StepAttributes(self, attr):
+        """ Read StepAttributes attribute
+
+        :param attr: read attribute
+        :type attr: :class:`tango.Attribute`
+        """
+        self.debug_stream("In read_StepAttributes()")
+        attr.set_value(self.__stg.stepAttributes)
 
     def read_Backend(self, attr):
         """ Read Backend attribute
@@ -2028,6 +2041,13 @@ class NXSRecSelectorClass(tango.DeviceClass):
         [tango.DevVarStringArray,
          "blacklist of pools",
          []],
+        'StepAttributes':
+        [tango.DevString,
+         "mode of attributes of STEP fields in h5maps of BLISS scans, "
+         "i.e. target: attributes of the linked BLISS datasets, "
+         "dataset: datasets of the profile with their attributes, "
+         "none: no attributes",
+         ["target"]],
         'TangoHostTimeout':
         [tango.DevDouble,
          "timeout in seconds of probing other tango hosts before "
@@ -2377,6 +2397,15 @@ class NXSRecSelectorClass(tango.DeviceClass):
                  'label': "CacheComponent",
                  'description': "current cache compoent name",
              }],
+        'StepAttributes':
+            [[tango.DevString,
+              tango.SCALAR,
+              tango.READ],
+             {
+                 'label': "StepAttributes",
+                 'description': "mode of attributes of STEP fields "
+                 "in h5maps of BLISS scans, i.e. target, dataset or none",
+            }],
         'Backend':
             [[tango.DevString,
               tango.SCALAR,

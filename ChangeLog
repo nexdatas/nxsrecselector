@@ -6,6 +6,8 @@
 	* keep dtypes of INIT and FINAL fields, e.g. float32 or uint8, in h5maps of BLISS scans, which store values of the scan metadata as int64 or float64, and report fields of profiles which BLISS provides itself
 	* copy all group attributes of profiles to h5maps of BLISS scans, without overwriting attributes of BLISS
 	* install the h5map hook of NXSScanMeta also without links, i.e. the h5map option of register, which is skipped for BLISS without h5maps
+	* add attributes of STEP fields of profiles, e.g. units or attributes of NXtransformations, to h5maps of BLISS scans, without nexdatas attributes and the NeXus type
+	* add the StepAttributes property and attribute, i.e. target: attributes are added to the linked BLISS datasets (default), dataset: datasets of BLISS streams with attributes of the profile instead of links, none: no attributes, and the stepattributes option of NXSScanMeta.register
 	* tagged as v4.19.0
 
 2026-12-05 Jan Kotanski <jankotan@gmail.com>

@@ -953,6 +953,236 @@ class BlissH5MapTest(unittest.TestCase):
                 context.__exit__(None, None, None)
         self.assertEqual(registry.hooks, [])
 
+    def test_overlay_step_attributes(self):
+        h5map = {"type": "group", "attributes": {}, "children": {
+            "scan_1": {
+                "type": "group", "attributes": {"NX_class": "NXentry"},
+                "children": {
+                    "sample": {
+                        "type": "group",
+                        "attributes": {"NX_class": "NXsample"},
+                        "children": {"x": {
+                            "type": "dataset",
+                            "attributes": {
+                                "units": "mm",
+                                "transformation_type": "translation",
+                                "vector": {"type": "inline",
+                                           "dtype": "float32",
+                                           "value": [1, 0, 0]},
+                                "type": "NX_FLOAT32",
+                                "nexdatas_strategy": "STEP",
+                                "nexdatas_source": "<datasource/>"},
+                            "value": {"type": "stream",
+                                      "stream": "axis:roby"}}}},
+                    "data": {
+                        "type": "group",
+                        "attributes": {"NX_class": "NXdata"},
+                        "children": {"x": {
+                            "type": "soft_link",
+                            "target_path": "/scan_1/sample/x"}}}}}}}
+        overlay = BlissH5Map.stepOverlay(h5map)
+        self.assertEqual(overlay["children"]["sample"]["children"]["x"], {
+            "type": "step", "stream": "axis:roby", "attributes": {
+                "units": "mm", "transformation_type": "translation",
+                "vector": [1, 0, 0]}})
+        self.assertEqual(overlay["children"]["data"]["children"]["x"], {
+            "type": "step", "stream": "axis:roby", "link": True})
+
+    def mode_overlay(self):
+        """ overlay with attributes of STEP fields """
+        return {"type": "group", "attributes": {}, "children": {
+            "sample": {
+                "type": "group", "attributes": {"NX_class": "NXsample"},
+                "children": {
+                    "x": {"type": "step", "stream": "axis:roby",
+                          "attributes": {
+                              "units": "mm",
+                              "transformation_type": "translation"}},
+                    "counts": {"type": "step", "stream": "nxsds:exp_c01",
+                               "attributes": {"units": "counts",
+                                              "long_name": "diode"}},
+                    "label": {"type": "step", "stream": "nxsds:label",
+                              "attributes": {"long_name": "labels"}},
+                    "plain": {"type": "step", "stream": "axis:roby"}}},
+            "data": {
+                "type": "group", "attributes": {"NX_class": "NXdata"},
+                "children": {"x": {"type": "step", "stream": "axis:roby",
+                                   "link": True}}}}}
+
+    def mode_mapping(self):
+        """ BLISS-like h5map with an attribute of a stream dataset """
+        mapping = bliss_mapping()
+        instrument = mapping["children"]["12.1"]["children"]["instrument"]
+        instrument["children"]["exp_c01"]["children"]["data"][
+            "attributes"] = {"units": "cts"}
+        return mapping
+
+    def test_mode_target(self):
+        mapping = self.mode_mapping()
+        log = Log()
+        self.assertEqual(BlissH5Map.addProfileLinks(
+            mapping, self.mode_overlay(), log, mode="target"), 5)
+        entry = mapping["children"]["12.1"]["children"]
+        sample = entry["sample"]["children"]
+        for name, target in [
+                ("x", "/12.1/instrument/roby/value"),
+                ("counts", "/12.1/instrument/exp_c01/data"),
+                ("label", "/12.1/instrument/nxsds/label"),
+                ("plain", "/12.1/instrument/roby/value")]:
+            self.assertEqual(sample[name], {"type": "soft_link",
+                                            "target_path": target})
+        self.assertEqual(entry["data"]["children"]["x"]["target_path"],
+                         "/12.1/instrument/roby/value")
+        instrument = entry["instrument"]["children"]
+        # attributes of the profile at the linked BLISS datasets
+        self.assertEqual(instrument["roby"]["children"]["value"][
+            "attributes"], {"units": "mm",
+                            "transformation_type": "translation"})
+        self.assertEqual(instrument["nxsds"]["children"]["label"][
+            "attributes"], {"long_name": "labels"})
+        # attributes of BLISS are kept and reported
+        self.assertEqual(instrument["exp_c01"]["children"]["data"][
+            "attributes"], {"units": "cts", "long_name": "diode"})
+        self.assertEqual(len(log.warnings()), 1)
+        self.assertTrue("/12.1/instrument/exp_c01/data@units"
+                        in log.warnings()[0])
+
+    def test_mode_dataset(self):
+        mapping = self.mode_mapping()
+        log = Log()
+        self.assertEqual(BlissH5Map.addProfileLinks(
+            mapping, self.mode_overlay(), log, mode="dataset"), 5)
+        entry = mapping["children"]["12.1"]["children"]
+        sample = entry["sample"]["children"]
+        # datasets of the BLISS streams with attributes of the profile
+        self.assertEqual(sample["x"], {
+            "type": "dataset",
+            "attributes": {"units": "mm",
+                           "transformation_type": "translation"},
+            "value": {"type": "stream", "stream": "axis:roby"}})
+        self.assertEqual(sample["counts"], {
+            "type": "dataset",
+            "attributes": {"units": "counts", "long_name": "diode"},
+            "value": {"type": "stream", "stream": "nxsds:exp_c01"}})
+        # links without attributes, links of the profile
+        self.assertEqual(sample["plain"]["type"], "soft_link")
+        self.assertEqual(entry["data"]["children"]["x"]["type"],
+                         "soft_link")
+        instrument = entry["instrument"]["children"]
+        self.assertEqual(instrument["roby"]["children"]["value"][
+            "attributes"], {})
+        self.assertEqual(instrument["exp_c01"]["children"]["data"][
+            "attributes"], {"units": "cts"})
+        # metadata datasets without streams are linked
+        self.assertEqual(sample["label"]["type"], "soft_link")
+        self.assertEqual(instrument["nxsds"]["children"]["label"][
+            "attributes"], {"long_name": "labels"})
+        self.assertEqual(log.warnings(), [])
+
+    def test_mode_none(self):
+        mapping = self.mode_mapping()
+        self.assertEqual(BlissH5Map.addProfileLinks(
+            mapping, self.mode_overlay(), Log(), mode="none"), 5)
+        entry = mapping["children"]["12.1"]["children"]
+        self.assertEqual(entry["sample"]["children"]["x"]["type"],
+                         "soft_link")
+        instrument = entry["instrument"]["children"]
+        self.assertEqual(instrument["roby"]["children"]["value"][
+            "attributes"], {})
+        self.assertEqual(instrument["nxsds"]["children"]["label"][
+            "attributes"], {})
+
+    def test_mode_models(self):
+        try:
+            from blissdata import h5map
+            h5map.Group.model_validate
+        except Exception as e:
+            self.skipTest(str(e))
+        for mode in ["target", "dataset"]:
+            mapping = h5map.Group.model_validate(self.mode_mapping())
+            BlissH5Map.addProfileLinks(
+                mapping, self.mode_overlay(), Log(),
+                items=BlissH5Map.ModelItems(), mode=mode)
+            dumped = mapping.model_dump(mode="json")
+            entry = dumped["children"]["12.1"]["children"]
+            roby = entry["instrument"]["children"]["roby"]["children"][
+                "value"]
+            x = entry["sample"]["children"]["x"]
+            if mode == "target":
+                self.assertEqual(x["type"], "soft_link")
+                self.assertEqual(roby["attributes"]["transformation_type"],
+                                 "translation")
+            else:
+                self.assertEqual(x["type"], "dataset")
+                self.assertEqual(x["value"], {"type": "stream",
+                                              "stream": "axis:roby"})
+                self.assertEqual(x["attributes"]["units"], "mm")
+                # BLISS datasets are not changed
+                self.assertEqual(roby.get("attributes") or {}, {})
+            # valid h5maps
+            h5map.Group.model_validate(dumped)
+
+    def test_hook_modes(self):
+        hook = BlissH5Map.NXSH5MapHook(log=Log())
+        fname = "/tmp/modes.h5"
+        for mode, tp in [("dataset", "dataset"), ("target", "soft_link"),
+                         (None, "soft_link")]:
+            scan_info = {"filename": fname, "scan_nb": 12}
+            if mode is None:
+                hook.setOverlay(scan_info, self.mode_overlay())
+            else:
+                hook.setOverlay(scan_info, self.mode_overlay(), mode)
+            mappings = hook.apply(
+                scan_info, {fname: self.mode_mapping()}, end=True)
+            entry = mappings[fname]["children"]["12.1"]["children"]
+            self.assertEqual(entry["sample"]["children"]["x"]["type"], tp)
+            self.assertEqual(hook.modes, {})
+
+    def test_scan_meta_step_attributes(self):
+        selector = ProfileSelector(profiles={"mg1": profile()})
+        meta = NXSScanMeta(selector, profile="mg1", log=Log())
+        # default
+        self.assertEqual(meta.stepAttributes(), "target")
+        selector.stepAttributes = "Dataset"
+        self.assertEqual(meta.stepAttributes(), "dataset")
+        selector.stepAttributes = "wrong"
+        self.assertEqual(meta.stepAttributes(), "target")
+        context = None if BLISS else fake_scan_meta()
+        if context is not None:
+            fake = context.__enter__()
+        try:
+            scanmeta = ScanMeta() if BLISS else fake.ScanMeta()
+            meta.register(scanmeta, h5map=False, stepattributes="NONE")
+            self.assertEqual(meta.stepAttributes(), "none")
+            meta.unregister()
+            self.assertEqual(meta.stepAttributes(), "target")
+            with self.assertRaises(ValueError):
+                meta.register(scanmeta, h5map=False, stepattributes="x")
+            meta.unregister()
+        finally:
+            if context is not None:
+                context.__exit__(None, None, None)
+
+    def test_settings_step_attributes(self):
+        from nxsrecconfig.Settings import Settings
+        stg = Settings.__new__(Settings)
+        stg._Settings__stepAttributes = "target"
+        self.assertEqual(stg.stepAttributes, "target")
+        stg.stepAttributes = " Dataset "
+        self.assertEqual(stg.stepAttributes, "dataset")
+        stg.stepAttributes = ""
+        self.assertEqual(stg.stepAttributes, "target")
+        with self.assertRaises(ValueError):
+            stg.stepAttributes = "links"
+        self.assertEqual(stg.stepAttributes, "target")
+        try:
+            from nxsrecconfig.NXSConfig import NXSRecSelectorClass
+        except Exception as e:
+            self.skipTest(str(e))
+        prop = NXSRecSelectorClass.device_property_list["StepAttributes"]
+        self.assertEqual(prop[2], ["target"])
+        self.assertTrue("StepAttributes" in NXSRecSelectorClass.attr_list)
+
 
 if __name__ == '__main__':
     unittest.main()

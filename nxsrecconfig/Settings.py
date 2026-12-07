@@ -36,7 +36,7 @@ except Exception:
 from .Describer import Describer
 from .DynamicComponent import DynamicComponent
 from .Utils import (
-    Utils, TangoUtils, PoolUtils, PYTG_BUG_213)
+    Utils, TangoUtils, PoolUtils, PYTG_BUG_213, STEP_ATTRIBUTES)
 from .ProfileManager import ProfileManager
 from .Selector import Selector
 from .Release import __version__
@@ -154,6 +154,10 @@ class Settings(object):
         #: (:class:`nxsrecconfg.ScanBackend.ScanBackend`) \
         #:     configuration selection
         self.__msp = createBackend(backend, self.numberOfThreads)
+
+        #: (:obj:`str`) mode of attributes of STEP fields in h5maps
+        #:     of BLISS scans
+        self.__stepAttributes = STEP_ATTRIBUTES[0]
 
         #: (:class:`nxsrecconfg.Selector.Selector`) \
         #:   configuration selector
@@ -762,6 +766,37 @@ class Settings(object):
     tangoHostTimeout = property(
         __getTangoHostTimeout, __setTangoHostTimeout,
         doc='timeout of probing other tango hosts in seconds')
+
+    def __getStepAttributes(self):
+        """ get method for stepAttributes attribute
+
+        :returns: mode of attributes of STEP fields in h5maps of BLISS scans,
+                  i.e. ``target``, ``dataset`` or ``none``
+        :rtype: :obj:`str`
+        """
+        return self.__stepAttributes
+
+    def __setStepAttributes(self, mode):
+        """ set method for stepAttributes attribute
+
+        :param mode: mode of attributes of STEP fields in h5maps of BLISS
+                     scans, i.e. ``target``: attributes of the linked BLISS
+                     datasets, ``dataset``: datasets of the profile with
+                     their attributes, ``none``: no attributes,
+                     ``target`` if empty
+        :type mode: :obj:`str`
+        """
+        mode = str(mode or STEP_ATTRIBUTES[0]).strip().lower()
+        if mode not in STEP_ATTRIBUTES:
+            raise ValueError(
+                "StepAttributes: '%s' is not one of %s"
+                % (mode, ", ".join(STEP_ATTRIBUTES)))
+        self.__stepAttributes = mode
+
+    #: (:obj:`str`) mode of attributes of STEP fields in h5maps of BLISS scans
+    stepAttributes = property(
+        __getStepAttributes, __setStepAttributes,
+        doc='mode of attributes of STEP fields in h5maps of BLISS scans')
 
     def __setProfileConfiguration(self, jconf):
         """ set method for configuration attribute

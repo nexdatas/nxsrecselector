@@ -57,6 +57,7 @@ import numpy
 
 from .BlissBackend import channelName
 from .BlissDataSources import CONTROLLER
+from .Utils import STEP_ATTRIBUTES
 
 
 #: (:obj:`list` <:class:`NXSH5MapHook`>) installed hook
@@ -74,6 +75,33 @@ RAW_DTYPES = {"int64", "float64", "bool"}
 
 #: (:obj:`set` <:obj:`str`>) types of typed h5map data items
 TYPED_ITEMS = {"inline", "inline_b64"}
+
+#: (:obj:`list` <:obj:`str`>) attributes of STEP fields which are not
+#:   added to h5maps, i.e. the NeXus type of the profile, BLISS sets
+#:   the dtype of the data
+SKIP_ATTRIBUTES = ["type"]
+
+
+def fieldAttributes(item):
+    """ provides attributes of a field of the profile for BLISS datasets
+
+    Attributes of nexdatas, e.g. ``nexdatas_source``, and the NeXus type
+    are skipped.
+
+    :param item: h5map dataset
+    :type item: :obj:`dict` <:obj:`str`, `any`>
+    :returns: attribute values by names
+    :rtype: :obj:`dict` <:obj:`str`, `any`>
+    """
+    attributes = {}
+    for aname, avalue in (item.get("attributes") or {}).items() \
+            if isinstance(item, dict) else []:
+        if aname.startswith("nexdatas_") or aname in SKIP_ATTRIBUTES:
+            continue
+        avalue = attributeValue(avalue)
+        if avalue is not None:
+            attributes[aname] = avalue
+    return attributes
 
 
 def _get(item, key, default=None):
@@ -252,9 +280,13 @@ def _streamTree(group, entry, path, streams):
             if target.startswith(prefix) and \
                target[len(prefix):] in streams:
                 children[name] = {"type": "step",
-                                  "stream": streams[target[len(prefix):]]}
+                                  "stream": streams[target[len(prefix):]],
+                                  "link": True}
         elif cpath in streams:
             children[name] = {"type": "step", "stream": streams[cpath]}
+            attributes = fieldAttributes(child)
+            if attributes:
+                children[name]["attributes"] = attributes
     if not children:
         return None
     attributes = {}
@@ -497,6 +529,19 @@ class DictItems(object):
         """
         return value
 
+    def dataset(self, stream, attributes):
+        """ creates a dataset of a stream
+
+        :param stream: stream name
+        :type stream: :obj:`str`
+        :param attributes: dataset attributes
+        :type attributes: :obj:`dict` <:obj:`str`, `any`>
+        :returns: h5map dataset
+        :rtype: :obj:`dict` <:obj:`str`, `any`>
+        """
+        return {"type": "dataset", "attributes": dict(attributes),
+                "value": {"type": "stream", "stream": stream}}
+
     def data(self, item):
         """ creates a typed data item
 
@@ -557,6 +602,21 @@ class ModelItems(object):
         """
         return self.module.InlineRaw(value)
 
+    def dataset(self, stream, attributes):
+        """ creates a dataset of a stream
+
+        :param stream: stream name
+        :type stream: :obj:`str`
+        :param attributes: dataset attributes
+        :type attributes: :obj:`dict` <:obj:`str`, `any`>
+        :returns: h5map dataset
+        :rtype: :class:`blissdata.h5map.Dataset`
+        """
+        return self.module.Dataset(
+            value=self.module.Stream(stream=stream),
+            attributes={key: self.module.InlineRaw(value)
+                        for key, value in attributes.items()})
+
     def data(self, item):
         """ creates a typed data item
 
@@ -574,8 +634,103 @@ class ModelItems(object):
         return self.module.InlineBase64(**item)
 
 
+def findItem(root, path):
+    """ finds an item of an h5map
+
+    :param root: h5map of a file root
+    :type root: :obj:`dict` or :class:`blissdata.h5map.Group`
+    :param path: absolute item path
+    :type path: :obj:`str`
+    :returns: (parent children, name, item) or Nones
+    :rtype: (:obj:`dict`, :obj:`str`, `any`)
+    """
+    parent, name, node = None, None, root
+    for nm in [nm for nm in str(path).split("/") if nm]:
+        children = _get(node, "children") \
+            if node is not None and itemType(node) == "group" else None
+        if not children or nm not in children:
+            return None, None, None
+        parent, name, node = children, nm, children[nm]
+    return parent, name, node
+
+
+def itemStream(item):
+    """ provides the stream of an h5map dataset
+
+    :param item: h5map item
+    :type item: `any`
+    :returns: stream name or None
+    :rtype: :obj:`str`
+    """
+    if item is None or itemType(item) != "dataset":
+        return None
+    value = _get(item, "value") if _get(item, "type") == "dataset" \
+        else item
+    if _get(value, "type") == "stream":
+        return _get(value, "stream")
+    return None
+
+
+def addAttributes(root, path, attributes, log=None, items=None,
+                  reported=None):
+    """ adds attributes of a profile field to a BLISS dataset
+
+    Existing attributes are kept, different values are reported.
+
+    :param root: h5map of a file root
+    :type root: :obj:`dict` or :class:`blissdata.h5map.Group`
+    :param path: absolute dataset path
+    :type path: :obj:`str`
+    :param attributes: attribute values by names
+    :type attributes: :obj:`dict` <:obj:`str`, `any`>
+    :param log: logger
+    :type log: :class:`logging.Logger`
+    :param items: item factory, :class:`DictItems` if None
+    :type items: :class:`DictItems` or :class:`ModelItems`
+    :param reported: already reported attributes
+    :type reported: :obj:`set` <:obj:`str`>
+    :returns: number of added attributes
+    :rtype: :obj:`int`
+    """
+    items = items or DictItems()
+    reported = reported if reported is not None else set()
+    parent, name, node = findItem(root, path)
+    if node is None or itemType(node) != "dataset" or not attributes:
+        return 0
+    if _get(node, "type") != "dataset":
+        if not isinstance(parent, dict) or hasattr(node, "model_dump"):
+            return 0
+        # a dataset given by its value
+        node = {"type": "dataset", "attributes": {}, "value": node}
+        parent[name] = node
+    attrs = _get(node, "attributes")
+    if attrs is None:
+        return 0
+    added = 0
+    for aname, avalue in attributes.items():
+        if aname in attrs:
+            theirs = dataArray(attrs[aname])
+            if theirs is None or not sameValues(
+                    numpy.asarray(avalue), theirs):
+                key = "%s@%s" % (path, aname)
+                if log and key not in reported:
+                    log.warning(
+                        "nxsrecconfig: %s of the NeXus profile is not "
+                        "written, BLISS provides it" % key)
+                reported.add(key)
+            continue
+        try:
+            attrs[aname] = items.attribute(avalue)
+            added += 1
+        except Exception as e:
+            if log:
+                log.debug("nxsrecconfig: %s@%s: %s" % (path, aname, e))
+    return added
+
+
 def applyOverlay(group, overlay, streams, datasets, path="", log=None,
-                 items=None):
+                 items=None, mode=STEP_ATTRIBUTES[0], root=None,
+                 reported=None):
     """ adds overlay fields as soft links to an h5map group
 
     Existing items of the group are kept.
@@ -594,12 +749,25 @@ def applyOverlay(group, overlay, streams, datasets, path="", log=None,
     :type log: :class:`logging.Logger`
     :param items: item factory, :class:`DictItems` if None
     :type items: :class:`DictItems` or :class:`ModelItems`
-    :returns: number of added links
+    :param mode: mode of attributes of STEP fields, i.e. ``target``:
+                 attributes are added to the linked BLISS datasets,
+                 ``dataset``: datasets of the profile with their attributes
+                 instead of links, ``none``: no attributes
+    :type mode: :obj:`str`
+    :param root: h5map of the file root with absolute link targets,
+                 *group* if None
+    :type root: :obj:`dict` or :class:`blissdata.h5map.Group`
+    :param reported: already reported attributes
+    :type reported: :obj:`set` <:obj:`str`>
+    :returns: number of added links and datasets
     :rtype: :obj:`int`
     """
     items = items or DictItems()
+    root = group if root is None else root
+    reported = reported if reported is not None else set()
     added = 0
     children = _get(group, "children")
+    opts = dict(mode=mode, root=root, reported=reported)
     for name, item in overlay.get("children", {}).items():
         cpath = "%s/%s" % (path, name)
         if item.get("type") == "group":
@@ -607,13 +775,15 @@ def applyOverlay(group, overlay, streams, datasets, path="", log=None,
             if child is None:
                 child = items.group(item.get("attributes") or {})
                 nadded = applyOverlay(
-                    child, item, streams, datasets, cpath, log, items)
+                    child, item, streams, datasets, cpath, log, items,
+                    **opts)
                 if nadded:
                     children[name] = child
                 added += nadded
             elif itemType(child) == "group":
                 nadded = applyOverlay(
-                    child, item, streams, datasets, cpath, log, items)
+                    child, item, streams, datasets, cpath, log, items,
+                    **opts)
                 added += nadded
                 if nadded:
                     # attributes of the profile which BLISS does not set
@@ -629,13 +799,27 @@ def applyOverlay(group, overlay, streams, datasets, path="", log=None,
                 log.debug("nxsrecconfig: %s exists, skipped" % cpath)
         elif name not in children:
             target = targetPath(item["stream"], streams, datasets)
-            if target and target != cpath:
-                children[name] = items.link(target)
-                added += 1
+            if not target or target == cpath:
+                continue
+            attributes = {} if mode not in STEP_ATTRIBUTES[:2] \
+                or item.get("link") else (item.get("attributes") or {})
+            if mode == "dataset" and attributes:
+                # a dataset of the BLISS stream with profile attributes
+                stream = itemStream(findItem(root, target)[2])
+                if stream:
+                    children[name] = items.dataset(stream, attributes)
+                    added += 1
+                    continue
+            children[name] = items.link(target)
+            added += 1
+            if attributes:
+                addAttributes(root, target, attributes, log, items,
+                              reported)
     return added
 
 
-def addProfileLinks(mapping, overlay, log=None, items=None):
+def addProfileLinks(mapping, overlay, log=None, items=None,
+                    mode=STEP_ATTRIBUTES[0], reported=None):
     """ adds STEP fields of a profile to NXentry groups of an h5map
 
     :param mapping: h5map of a file root
@@ -646,7 +830,12 @@ def addProfileLinks(mapping, overlay, log=None, items=None):
     :type log: :class:`logging.Logger`
     :param items: item factory, :class:`DictItems` if None
     :type items: :class:`DictItems` or :class:`ModelItems`
-    :returns: number of added links
+    :param mode: mode of attributes of STEP fields, i.e. ``target``,
+                 ``dataset`` or ``none``, see :func:`applyOverlay`
+    :type mode: :obj:`str`
+    :param reported: already reported attributes
+    :type reported: :obj:`set` <:obj:`str`>
+    :returns: number of added links and datasets
     :rtype: :obj:`int`
     """
     added = 0
@@ -658,7 +847,8 @@ def addProfileLinks(mapping, overlay, log=None, items=None):
         entry = "/%s" % name
         streams, datasets = itemPaths(child, entry)
         added += applyOverlay(
-            child, overlay, streams, datasets, entry, log, items)
+            child, overlay, streams, datasets, entry, log, items,
+            mode=mode, root=mapping, reported=reported)
     return added
 
 
@@ -776,6 +966,9 @@ class NXSH5MapHook(object):
         self.fields = {}
         #: (:obj:`dict` <:obj:`tuple`, :obj:`set`>) reported fields by scans
         self.reported = {}
+        #: (:obj:`dict` <:obj:`tuple`, :obj:`str`>) modes of attributes of
+        #:    STEP fields by scans
+        self.modes = {}
         #: (callable) the original h5map generator
         self.original = None
         #: (:obj:`module`) module of the h5map generator
@@ -784,19 +977,24 @@ class NXSH5MapHook(object):
         #:     :mod:`bliss.scanning.h5map_hooks`
         self.registry = None
 
-    def setOverlay(self, scan_info, overlay):
+    def setOverlay(self, scan_info, overlay, mode=STEP_ATTRIBUTES[0]):
         """ sets the overlay of a scan
 
         :param scan_info: scan info
         :type scan_info: :obj:`dict` <:obj:`str`, `any`>
         :param overlay: overlay of the entry content or None
         :type overlay: :obj:`dict` <:obj:`str`, `any`>
+        :param mode: mode of attributes of STEP fields, i.e. ``target``,
+                     ``dataset`` or ``none``, see :func:`applyOverlay`
+        :type mode: :obj:`str`
         """
         key = scanKey(scan_info)
         if overlay:
             self.overlays[key] = overlay
+            self.modes[key] = mode
         else:
             self.overlays.pop(key, None)
+            self.modes.pop(key, None)
 
     def setFields(self, scan_info, fields, update=False):
         """ sets values of INIT and FINAL fields of the profile of a scan
@@ -829,6 +1027,7 @@ class NXSH5MapHook(object):
         self.overlays.pop(key, None)
         self.fields.pop(key, None)
         self.reported.pop(key, None)
+        self.modes.pop(key, None)
 
     def apply(self, scan_info, mappings, end=None):
         """ adds profile links to the h5maps of a scan and keeps
@@ -848,6 +1047,7 @@ class NXSH5MapHook(object):
         key = scanKey(scan_info)
         overlay = self.overlays.get(key)
         fields = self.fields.get(key)
+        mode = self.modes.get(key, STEP_ATTRIBUTES[0])
         reported = self.reported.setdefault(key, set())
         if end is None:
             end = "end_reason" in scan_info
@@ -865,7 +1065,8 @@ class NXSH5MapHook(object):
             if fields:
                 applyFields(mapping, fields, self.log, items, reported)
             if overlay:
-                addProfileLinks(mapping, overlay, self.log, items)
+                addProfileLinks(mapping, overlay, self.log, items, mode,
+                                reported)
         return mappings
 
     def blissHook(self, scan, mappings, timing):

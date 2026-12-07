@@ -262,6 +262,9 @@ class NXSScanMeta(object):
         self.__hook = None
         #: (:obj:`bool`) add STEP fields as links to the scan data
         self.__links = False
+        #: (:obj:`str`) mode of attributes of STEP fields,
+        #:    the StepAttributes of the selector if None
+        self.__stepattributes = None
 
     @property
     def selector(self):
@@ -280,7 +283,7 @@ class NXSScanMeta(object):
         return self.__selector
 
     def register(self, scanmeta=None, category="", name="nexdatas",
-                 links=False, h5map=True):
+                 links=False, h5map=True, stepattributes=None):
         """ registers the metadata in the BLISS user scan metadata
 
         The empty category merges the metadata into the scan entry.
@@ -299,6 +302,12 @@ class NXSScanMeta(object):
                       if BLISS generates h5maps,
                       see :mod:`nxsrecconfig.BlissH5Map`
         :type h5map: :obj:`bool`
+        :param stepattributes: mode of attributes of STEP fields with
+                       *links*, i.e. ``target``: attributes of the linked
+                       BLISS datasets, ``dataset``: datasets of the profile
+                       with their attributes, ``none``: no attributes,
+                       the ``StepAttributes`` of the selector if None
+        :type stepattributes: :obj:`str`
         """
         from bliss.scanning.scan_meta import META_TIMING, get_user_scan_meta
         if scanmeta is None:
@@ -312,6 +321,14 @@ class NXSScanMeta(object):
         self.__category = category.lower()
         self.__name = name
         self.__links = bool(links)
+        if stepattributes is not None:
+            from .Utils import STEP_ATTRIBUTES
+            stepattributes = str(stepattributes).strip().lower()
+            if stepattributes not in STEP_ATTRIBUTES:
+                raise ValueError(
+                    "NXSScanMeta: stepattributes '%s' is not one of %s"
+                    % (stepattributes, ", ".join(STEP_ATTRIBUTES)))
+        self.__stepattributes = stepattributes
         if links or h5map:
             from .BlissH5Map import installHook
             try:
@@ -336,6 +353,7 @@ class NXSScanMeta(object):
             uninstallHook()
             self.__hook = None
         self.__links = False
+        self.__stepattributes = None
         self.__closeAll()
 
     def __call__(self, scan):
@@ -541,11 +559,30 @@ class NXSScanMeta(object):
                 streams=lambda path, dsname, record, strategy:
                 names.get(dsname),
                 skip=STEP_SKIP))
-            self.__hook.setOverlay(scan_info, overlay)
+            self.__hook.setOverlay(scan_info, overlay, self.stepAttributes())
         except Exception as e:
             self.log.warning(
                 "NXSScanMeta: STEP fields cannot be linked: %s" % e)
             self.__hook.setOverlay(scan_info, None)
+
+    def stepAttributes(self):
+        """ provides the mode of attributes of STEP fields
+
+        :returns: ``target``, ``dataset`` or ``none``, the one of
+                  :meth:`register` or the ``StepAttributes`` of the selector,
+                  ``target`` by default
+        :rtype: :obj:`str`
+        """
+        from .Utils import STEP_ATTRIBUTES
+        if self.__stepattributes is not None:
+            return self.__stepattributes
+        try:
+            mode = str(getattr(self.selector, "stepAttributes")
+                       or "").strip().lower()
+        except Exception as e:
+            self.log.debug("NXSScanMeta: StepAttributes: %s" % e)
+            mode = ""
+        return mode if mode in STEP_ATTRIBUTES else STEP_ATTRIBUTES[0]
 
     def end(self, scan):
         """ closes the entry and provides its FINAL fields
