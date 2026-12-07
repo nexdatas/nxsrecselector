@@ -39,6 +39,15 @@ from .TangoHosts import tangoHostError
 
 #: (:obj:`bool`) tango bug #213 flag related to EncodedAttributes in python3
 PYTG_BUG_213 = False
+
+#: (:obj:`list` <:obj:`str`>) units of attributes without units
+DEFAULT_UNITS = [None, "", "No unit"]
+
+#: (:obj:`list` <:obj:`str`>) modes of attributes of STEP fields in h5maps
+#:    of BLISS scans, i.e. ``target``: attributes of the linked BLISS
+#:    datasets, ``dataset``: datasets of the profile with their attributes,
+#:    ``none``: no attributes, the first one is the default one
+STEP_ATTRIBUTES = ["target", "dataset", "none"]
 try:
     PYTGMAJOR, PYTGMINOR, PYTGPATCH = list(
         map(int, tango.__version__.split(".")[:3]))

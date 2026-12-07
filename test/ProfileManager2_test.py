@@ -4204,6 +4204,131 @@ class ProfileManager2Test(unittest.TestCase):
             simp2.tearDown()
 
     # updateProfile test
+    def test_updateProfile_nexus_path_data_units(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+        val = {"ConfigDevice": self._cf.dp.name(),
+               "WriterDevice": self._wr.dp.name(),
+               "Door": 'doortestp09/testts/t1r228',
+               "MntGrp": 'nxsmntgrp'}
+
+        msp = MacroServerPools(10)
+        se = Selector(msp, self.__version)
+        se["Door"] = val["Door"]
+        se["ConfigDevice"] = val["ConfigDevice"]
+        mgt = ProfileManager(se)
+        mgt.masterTimer = True
+        mgt.masterTimerFirst = False
+
+        db = tango.Database()
+        db.put_device_property(list(self._ms.ms.keys())[0],
+                               {'PoolNames': self._pool.dp.name()})
+        pool = self._pool.dp
+        self._ms.dps[list(self._ms.ms.keys())[0]].Init()
+        scalar_ctrl = 'ttestp09/testts/t1r228'
+
+        simp2 = TestServerSetUp.MultiTestServerSetUp(
+            devices=['ttestp09/testts/t%02dr228' % i for i in range(1, 37)])
+        tmg = None
+        try:
+            simp2.setUp()
+            expch = []
+            for ds in ["scalar2_long", "scalar2_short"]:
+                expch.append({
+                    "name": ds,
+                    "source": self.smychsXX[ds]["source"],
+                    "controller": scalar_ctrl,
+                    "type": "CTExpChannel",
+                    "interfaces": ["CTExpChannel"]})
+            acqch = [{"full_name": "test/ct/01/Value", "name": "ct01"}]
+            for ch in expch:
+                acqch.append({"name": ch["name"], "full_name": ch["source"]})
+            pool.AcqChannelList = [json.dumps(a) for a in acqch]
+            pool.ExpChannelList = [json.dumps(a) for a in expch]
+            self._cf.dp.SetCommandVariable(
+                ["CPDICT", json.dumps(self.smycps2)])
+            self._cf.dp.SetCommandVariable(
+                ["DSDICT", json.dumps(self.smydssXX)])
+            self._cf.dp.SetCommandVariable(["MCPLIST", json.dumps([])])
+
+            se["ComponentSelection"] = json.dumps({})
+            se["ComponentPreselection"] = json.dumps({})
+            se["DataSourceSelection"] = json.dumps(
+                {"scalar2_long": True, "scalar2_short": True})
+            se["Timer"] = '["ct01"]'
+            lpath = "/entry:NXentry/sample:NXsample/long"
+            opath = "/entry:NXentry/other"
+            se["ChannelProperties"] = json.dumps({
+                "nexus_path": {"scalar2_long": lpath, "other": opath},
+                "data_units": {"scalar2_long": "mm", "other": "s"},
+                "plot_type": {"scalar2_long": 2},
+            })
+
+            def mgchannels(cnf):
+                chs = {}
+                for ctrl in cnf["controllers"].values():
+                    uctrl = ctrl["units"]["0"] if "units" in ctrl else ctrl
+                    for ch in uctrl["channels"].values():
+                        chs[ch["name"]] = ch
+                return chs
+
+            tmg = TestMGSetUp.TestMeasurementGroupSetUp(name='nxsmntgrp')
+            mgt.updateProfile()
+            mgdp = tango.DeviceProxy(tmg.new_device_info_writer.name)
+            cnf = json.loads(mgdp.Configuration)
+            chs = mgchannels(cnf)
+            # profile -> measurement group
+            self.assertEqual(chs["scalar2_long"]["nexus_path"], lpath)
+            self.assertEqual(chs["scalar2_long"]["data_units"], "mm")
+            self.assertEqual(chs["scalar2_short"]["nexus_path"], "")
+            self.assertEqual(chs["scalar2_short"]["data_units"],
+                             self.smychsXX["scalar2_short"]["data_units"])
+            # plot type of channel properties, default by shape
+            self.assertEqual(chs["scalar2_long"]["plot_type"], 2)
+            self.assertEqual(chs["scalar2_long"]["plot_axes"],
+                             ["<mov>", "<idx>"])
+            self.assertEqual(chs["scalar2_short"]["plot_type"], 1)
+            self.assertEqual(chs["scalar2_short"]["plot_axes"], ["<mov>"])
+
+            # measurement group -> profile
+            spath = "/entry:NXentry/short"
+            chs["scalar2_short"]["nexus_path"] = spath
+            chs["scalar2_short"]["data_units"] = "keV"
+            chs["scalar2_long"]["data_units"] = "No unit"
+            chs["scalar2_long"]["plot_type"] = 1
+            chs["scalar2_short"]["plot_type"] = 2
+            mgdp.Configuration = json.dumps(cnf)
+            mgt.importMntGrp()
+            props = json.loads(se["ChannelProperties"])
+            self.assertEqual(
+                props["nexus_path"],
+                {"scalar2_long": lpath, "scalar2_short": spath,
+                 "other": opath})
+            # units of attributes without units do not overwrite
+            self.assertEqual(
+                props["data_units"],
+                {"scalar2_long": "mm", "scalar2_short": "keV",
+                 "other": "s"})
+            # only plot types different from defaults
+            self.assertEqual(props["plot_type"], {"scalar2_short": 2})
+
+            mgt.updateProfile()
+            chs = mgchannels(json.loads(mgdp.Configuration))
+            self.assertEqual(chs["scalar2_short"]["nexus_path"], spath)
+            self.assertEqual(chs["scalar2_short"]["data_units"], "keV")
+            self.assertEqual(chs["scalar2_long"]["data_units"], "mm")
+            self.assertEqual(chs["scalar2_short"]["plot_type"], 2)
+            self.assertEqual(chs["scalar2_long"]["plot_type"], 1)
+            self.assertEqual(chs["scalar2_long"]["plot_axes"], ["<mov>"])
+        finally:
+            try:
+                mgt.deleteProfile("nxsmntgrp")
+            finally:
+                if tmg is not None:
+                    tmg.tearDown()
+                simp2.tearDown()
+
+    # updateProfile test
     def test_updateProfile_components_pool_tango_unplottedcomponents(self):
         fun = sys._getframe().f_code.co_name
         print("Run: %s.%s() " % (self.__class__.__name__, fun))

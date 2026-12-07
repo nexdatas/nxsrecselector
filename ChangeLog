@@ -1,3 +1,15 @@
+2026-12-07 Jan Kotanski <jankotan@gmail.com>
+	* persist the nexus_path channel property in measurement groups, i.e. update it from nexus_path of measurement group channels, without removing paths of other datasources (#142)
+	* add units of channels to fields of dynamic components, i.e. data_units of measurement group channels reported by sardana, by default units of their attributes (#141)
+	* add the data_units channel property, i.e. units of fields in dynamic components which override units of channels, also of datasources outside the measurement group, persisted as data_units of measurement group channels (#141)
+	* add the plot_type channel property, i.e. Spectrum (1) or Image (2) instead of the default plot type of the channel shape, with plot axes of the plot type, persisted as plot_type of measurement group channels (selector#2)
+	* keep dtypes of INIT and FINAL fields, e.g. float32 or uint8, in h5maps of BLISS scans, which store values of the scan metadata as int64 or float64, and report fields of profiles which BLISS provides itself
+	* copy all group attributes of profiles to h5maps of BLISS scans, without overwriting attributes of BLISS
+	* install the h5map hook of NXSScanMeta also without links, i.e. the h5map option of register, which is skipped for BLISS without h5maps
+	* add attributes of STEP fields of profiles, e.g. units or attributes of NXtransformations, to h5maps of BLISS scans, without nexdatas attributes and the NeXus type
+	* add the StepAttributes property and attribute, i.e. target: attributes are added to the linked BLISS datasets (default), dataset: datasets of BLISS streams with attributes of the profile instead of links, none: no attributes, and the stepattributes option of NXSScanMeta.register
+	* tagged as v4.19.0
+
 2026-12-05 Jan Kotanski <jankotan@gmail.com>
 	* probe database servers of other tango hosts with GIOP LocateRequests before their devices are checked in preselectComponents and skip devices of hosts which do not respond, i.e. a workaround for cppTango#1662 where a DeviceProxy of such a host blocks all other DeviceProxy constructors for about 9 seconds (#201)
 	* fail at once when reading shape, type and units of attributes of tango hosts which do not respond, with cached probe results (#201)

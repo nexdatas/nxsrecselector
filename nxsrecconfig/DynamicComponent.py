@@ -90,6 +90,9 @@ class DynamicComponent(object):
         #: (:obj:`dict` <:obj:`str` , :obj:`list` <:obj:`int`> > ) \
         #:       alias nexus types dictionary
         self.__nexusshapes = {}
+        #: (:obj:`dict` <:obj:`str` , :obj:`str`> ) \
+        #:       alias nexus units dictionary
+        self.__nexusunits = {}
 
         #: (:class:`tango.Database` ) pytango database server
         self.__db = tango.Database()
@@ -179,7 +182,8 @@ class DynamicComponent(object):
             self.__initdsources = []
 
     #
-    def setLabelParams(self, labels, paths, links, types, shapes):
+    def setLabelParams(self, labels, paths, links, types, shapes,
+                       units=None):
         """ sets label parameters for specific dynamic components
 
         :param labels: label dictionaries
@@ -192,6 +196,8 @@ class DynamicComponent(object):
         :type types: :obj:`dict` <:obj:`str` , :obj:`str`>
         :param shapes: data shape dictionaries
         :type shapes: :obj:`dict` <:obj:`str` , :obj:`list` <:obj:`int`> >
+        :param units: data units dictionaries
+        :type units: :obj:`dict` <:obj:`str` , :obj:`str`>
         """
         self.__nexuslabels = json.loads(labels)
         if not isinstance(self.__nexuslabels, dict):
@@ -208,6 +214,9 @@ class DynamicComponent(object):
         self.__nexusshapes = json.loads(shapes)
         if not isinstance(self.__nexusshapes, dict):
             self.__nexusshapes = {}
+        self.__nexusunits = json.loads(units) if units else {}
+        if not isinstance(self.__nexusunits, dict):
+            self.__nexusunits = {}
 
     def setDefaultLinkPath(self, dynamicLinks, dynamicPath,
                            dynamicInitLinks=None):
@@ -283,8 +292,11 @@ class DynamicComponent(object):
                 xmlfield = self.__createField(
                     parent, field, nxtype, alias, dd["name"],
                     dd["shape"], strategy=strategy, dstype='CLIENT')
-            if "unit" in dd:
-                xmlfield.attrib["units"] = str(dd["unit"])
+            units = self.__getProp(
+                self.__nexusunits, self.__nexuslabels, alias,
+                dd.get("unit"))
+            if units is not None:
+                xmlfield.attrib["units"] = str(units)
             for ky, vl in dd.items():
                 if ky not in special:
                     xmlfield.attrib[ky] = str(vl)
@@ -352,12 +364,17 @@ class DynamicComponent(object):
                     self.__nexusshapes, self.__nexuslabels, ds, shape)
 
                 if ds in avds:
-                    self.__createField(
+                    xmlfield = self.__createField(
                         parent, field, nxtype, ds,
                         dsnode=dss[0], shape=shape, strategy=strategy)
                 else:
-                    self.__createField(parent, field, nxtype, ds,
-                                       ds, shape, strategy=strategy)
+                    xmlfield = self.__createField(
+                        parent, field, nxtype, ds,
+                        ds, shape, strategy=strategy)
+                units = self.__getProp(
+                    self.__nexusunits, self.__nexuslabels, ds, None)
+                if units:
+                    xmlfield.attrib["units"] = str(units)
                 if link:
                     self.__createLink(nxdata, path, field)
 

@@ -21,7 +21,7 @@
 
 import json
 
-from .Utils import TangoUtils, PoolUtils, Utils
+from .Utils import TangoUtils, PoolUtils, Utils, DEFAULT_UNITS
 from .Describer import Describer
 
 try:
@@ -33,6 +33,10 @@ except ImportError:
 
 
 #: (:obj:`list` <:obj:`str`>) default data names
+#: (:obj:`list` <:obj:`int`>) plot types of channel properties,
+#:    i.e. Spectrum (1) and Image (2), No (0) is set by UnplottedComponents
+PLOT_TYPES = [1, 2]
+
 DEFAULT_RECORD_KEYS = ['serialno', 'end_time', 'start_time',
                        'point_nb', 'timestamps', 'scan_title',
                        'filename', 'end_reason']
@@ -749,8 +753,9 @@ class ProfileManager(object):
             if "conditioning" in props.keys() else {}
         instrument = props["instrument"] \
             if "instrument" in props.keys() else {}
-        # nexus_path = props["nexus_path"] \
-        #     if "nexus_path" in props.keys() else {}
+        nexus_path = props.get("nexus_path") or {}
+        data_units = props.get("data_units") or {}
+        plot_type = props.get("plot_type") or {}
         normalization = props["normalization"] \
             if "normalization" in props.keys() else {}
         output = props["output"] \
@@ -784,12 +789,13 @@ class ProfileManager(object):
                 if al in conditioning.keys() else u'',
                 instrument[al]
                 if al in instrument.keys() else None,
-                # nexus_path[al]
-                # if al in nexus_path.keys() else u'',
                 normalization[al]
                 if al in normalization.keys() else 0,
                 output[al]
                 if al in output.keys() else True,
+                nexus_path.get(al) or u'',
+                data_units.get(al) or u'',
+                plot_type.get(al),
             )
             if self.masterTimerFirst and al == timer:
                 index = curindex
@@ -836,7 +842,9 @@ class ProfileManager(object):
         valuerefpattern = {}
         conditioning = {}
         instrument = {}
-        # nexus_path = {}
+        nexus_path = {}
+        data_units = {}
+        plot_type = {}
         normalization = {}
         output = {}
         self.__clearChannels(dsg, hel, compdatasources)
@@ -848,11 +856,12 @@ class ProfileManager(object):
             tangods = self.__readChannels(
                 conf, timers, dsg, hel, synchronizer, synchronization, idch,
                 valuerefenabled, valuerefpattern, conditioning, instrument,
-                normalization, output
-                # , nexus_path
+                normalization, output, nexus_path, data_units, plot_type
             )
             self.__readTangoChannels(
-                conf, tangods, dsg, hel, synchronizer, synchronization)
+                conf, tangods, dsg, hel, synchronizer, synchronization,
+                nexus_path=nexus_path, data_units=data_units,
+                plot_type=plot_type)
             otimers = self.__reorderTimers(conf, timers, dsg, hel, avtimers)
             ochs = self.__reorderChannels(idch)
 
@@ -863,9 +872,19 @@ class ProfileManager(object):
         props["value_ref_pattern"] = valuerefpattern
         props["conditioning"] = conditioning
         props["instrument"] = instrument
-        # props["nexus_path"] = nexus_path
+        # nexus_path and data_units are also used by datasources outside
+        # the measurement group, so they are updated and not replaced
+        for pname, pvalues in [("nexus_path", nexus_path),
+                               ("data_units", data_units)]:
+            if pvalues:
+                if not isinstance(props.get(pname), dict):
+                    props[pname] = {}
+                props[pname].update(pvalues)
         props["normalization"] = normalization
         props["output"] = output
+        if plot_type or "plot_type" in props:
+            # profiles without plot types are not changed
+            props["plot_type"] = plot_type
 
         changed = False
         jdsg = json.dumps(dsg)
@@ -936,8 +955,8 @@ class ProfileManager(object):
                        synchronization, idch=None, valuerefenabled=None,
                        valuerefpattern=None, conditioning=None,
                        instrument=None,
-                       normalization=None, output=None
-                       # , nexus_path=u''
+                       normalization=None, output=None,
+                       nexus_path=None, data_units=None, plot_type=None
                        ):
         """ reads channels from mntgrp configutation
 
@@ -968,6 +987,12 @@ class ProfileManager(object):
         :type normalization: :obj:`dict` <:obj:`int`, :obj:`str`>
         :param output: channel output
         :type output: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param nexus_path: channel nexus path
+        :type nexus_path: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param data_units: channel data units
+        :type data_units: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param plot_type: channel plot types different from default ones
+        :type plot_type: :obj:`dict` <:obj:`int`, :obj:`int`>
         :returns: tango datasources list with elements (name, label, source)
         :rtype: :obj:`list` < [:obj:`str` , :obj:`str` , :obj:`str` ] >
         """
@@ -1023,11 +1048,9 @@ class ProfileManager(object):
                                 ch["instrument"] is not None:
                             instrument[ch['name']] = \
                                 ch["instrument"]
-                        # if nexus_path is not None and \
-                        #         'nexus_path' in ch and \
-                        #         ch["nexus_path"] is not None:
-                        #     nexus_path[ch['name']] = \
-                        #         ch["nexus_path"]
+                        self.__readPathUnits(
+                            ch, ch['name'], nexus_path, data_units)
+                        self.__readPlotType(ch, ch['name'], plot_type)
                         if normalization is not None and \
                                 'normalization' in ch and \
                                 ch["normalization"] is not None \
@@ -1049,8 +1072,96 @@ class ProfileManager(object):
                                 ctrl['synchronization']
         return tangods
 
+    @classmethod
+    def __readPathUnits(cls, ch, name, nexus_path=None, data_units=None):
+        """ reads nexus_path and data_units of a mntgrp channel,
+        i.e. values set in the profile, without empty or default ones
+
+        :param ch: mntgrp channel configuration
+        :type ch: :obj:`dict` <:obj:`str`, `any`>
+        :param name: channel name in the profile
+        :type name: :obj:`str`
+        :param nexus_path: channel nexus path
+        :type nexus_path: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param data_units: channel data units
+        :type data_units: :obj:`dict` <:obj:`int`, :obj:`str`>
+        """
+        if nexus_path is not None and ch.get("nexus_path"):
+            nexus_path[name] = ch["nexus_path"]
+        if data_units is not None and \
+                ch.get("data_units") not in DEFAULT_UNITS:
+            data_units[name] = ch["data_units"]
+
+    @classmethod
+    def __readPlotType(cls, ch, name, plot_type=None):
+        """ reads plot_type of a mntgrp channel if it is not the default
+        plot type of the channel shape
+
+        :param ch: mntgrp channel configuration
+        :type ch: :obj:`dict` <:obj:`str`, `any`>
+        :param name: channel name in the profile
+        :type name: :obj:`str`
+        :param plot_type: channel plot types
+        :type plot_type: :obj:`dict` <:obj:`int`, :obj:`int`>
+        """
+        if plot_type is None:
+            return
+        try:
+            ptype = int(ch.get("plot_type") or 0)
+        except (TypeError, ValueError):
+            return
+        if ptype not in PLOT_TYPES:
+            return
+        shape = ch.get("shape")
+        if not isinstance(shape, list):
+            try:
+                shape = [0] * int(ch.get("ndim") or 0)
+            except (TypeError, ValueError):
+                shape = []
+        if ptype != cls.plotSettings(shape)[0]:
+            plot_type[name] = ptype
+
+    @classmethod
+    def plotSettings(cls, shape, hidden=False, plottype=None):
+        """ provides plot settings of a mntgrp channel
+
+        :param shape: channel shape
+        :type shape: :obj:`list` <:obj:`int`>
+        :param hidden: if the channel is not plotted
+        :type hidden: :obj:`bool`
+        :param plottype: plot type of channel properties, i.e. Spectrum (1)
+                         or Image (2), the default one of the shape if None
+        :type plottype: :obj:`int`
+        :returns: (plot_type, plot_axes, ndim)
+        :rtype: (:obj:`int`, :obj:`list` <:obj:`str`>, :obj:`int`)
+        """
+        shape = shape or []
+        if hidden:
+            return 0, [], len(shape)
+        if len(shape) == 1:
+            ptype, axes, ndim = 1, ['<idx>'], 1
+        elif len(shape) == 2:
+            ptype, axes, ndim = 2, ['<idx>', '<idx>'], 2
+        else:
+            ptype, axes, ndim = 1, ['<mov>'], 0
+        try:
+            plottype = int(plottype) if plottype is not None else None
+        except (TypeError, ValueError):
+            plottype = None
+        if plottype in PLOT_TYPES and plottype != ptype:
+            ptype = plottype
+            if ptype == 1:
+                # a spectrum of each point or a trend of the scan
+                axes = ['<idx>'] if ndim == 1 else ['<mov>']
+            else:
+                # an image of each point or an image of the scan
+                axes = ['<idx>', '<idx>'] if ndim == 2 else ['<mov>', '<idx>']
+        return ptype, axes, ndim
+
     def __readTangoChannels(self, conf, tangods, dsg, hel, synchronizer,
-                            synchronization, idch=None):
+                            synchronization, idch=None,
+                            nexus_path=None, data_units=None,
+                            plot_type=None):
         """ reads Tango channels from mntgrp configutation
 
         :param conf: mntgrp configuration
@@ -1068,6 +1179,12 @@ class ProfileManager(object):
         :type idch: :obj:`dict` <:obj:`int`, :obj:`str`>
         :param hel: list of hidden elements
         :type hel: :obj:`list` <:obj:`str`>
+        :param nexus_path: channel nexus path
+        :type nexus_path: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param data_units: channel data units
+        :type data_units: :obj:`dict` <:obj:`int`, :obj:`str`>
+        :param plot_type: channel plot types different from default ones
+        :type plot_type: :obj:`dict` <:obj:`int`, :obj:`int`>
         """
         if tangods and NXSTOOLS:
             jds = self.createDataSources(tangods, dsg)
@@ -1091,6 +1208,9 @@ class ProfileManager(object):
                                     hel.remove(name)
                                 if idch is not None and 'index' in ch:
                                     idch[int(ch["index"])] = ch['name']
+                                self.__readPathUnits(
+                                    ch, name, nexus_path, data_units)
+                                self.__readPlotType(ch, name, plot_type)
                                 if 'synchronizer' in ctrl and \
                                    ctrl['synchronizer'].lower() != 'software':
                                     synchronizer[name] = \
@@ -1559,8 +1679,8 @@ class ProfileManager(object):
                     valuerefpattern=None,
                     conditioning=u'',
                     instrument=None,
-                    normalization=0, output=True
-                    # , nexus_path=u''
+                    normalization=0, output=True,
+                    nexus_path=u'', data_units=u'', plot_type=None
                     ):
         """ adds device into configuration dictionary
 
@@ -1594,6 +1714,13 @@ class ProfileManager(object):
         :type normalization: :obj:`str`
         :param output: output
         :type output: :obj:`str`
+        :param nexus_path: nexus path
+        :type nexus_path: :obj:`str`
+        :param data_units: data units, units of the attribute if empty
+        :type data_units: :obj:`str`
+        :param plot_type: plot type, i.e. Spectrum (1) or Image (2),
+                          the default one of the shape if None
+        :type plot_type: :obj:`int`
         :returns: next device index
         :rtype: :obj:`int`
         """
@@ -1618,8 +1745,8 @@ class ProfileManager(object):
                                       valuerefpattern,
                                       conditioning,
                                       instrument,
-                                      normalization, output
-                                      # , nexus_path
+                                      normalization, output,
+                                      nexus_path, data_units, plot_type
                                       )
         else:
             describer = Describer(self.__configServer)
@@ -1631,7 +1758,8 @@ class ProfileManager(object):
                     self.__addController(cnf, ctrl, fulltimer)
                     index = self.__addTangoChannel(
                         cnf, ctrl, device, Utils.tostr(js["record"]),
-                        dontdisplay, index)
+                        dontdisplay, index, nexus_path, data_units,
+                        plot_type)
         synchronization = synchronization or None
         synchronizer = synchronizer or None
         if synchronization is not None:
@@ -1711,8 +1839,8 @@ class ProfileManager(object):
                      source, valuerefenabled=None, valuerefpattern=None,
                      conditioning=u'',
                      instrument=None,
-                     normalization=0, output=True
-                     # , nexus_path=u''
+                     normalization=0, output=True,
+                     nexus_path=u'', data_units=u'', plot_type=None
                      ):
         """ adds channel into mngrp configuration dictionary
 
@@ -1742,6 +1870,13 @@ class ProfileManager(object):
         :type normalization: :obj:`str`
         :param output: output
         :type output: :obj:`str`
+        :param nexus_path: nexus path
+        :type nexus_path: :obj:`str`
+        :param data_units: data units, units of the attribute if empty
+        :type data_units: :obj:`str`
+        :param plot_type: plot type, i.e. Spectrum (1) or Image (2),
+                          the default one of the shape if None
+        :type plot_type: :obj:`int`
         :returns: next index
         :rtype: :obj:`int`
         """
@@ -1760,7 +1895,7 @@ class ProfileManager(object):
             dct['_unit_id'] = u'0'
             dct['conditioning'] = conditioning
             dct['data_type'] = dt
-            dct['data_units'] = ut
+            dct['data_units'] = data_units or ut
             dct['enabled'] = True
             dct['full_name'] = fullname
             dct['index'] = index
@@ -1768,27 +1903,14 @@ class ProfileManager(object):
             dct['instrument'] = instrument
             dct['label'] = Utils.tostr(device)
             dct['name'] = Utils.tostr(device)
-            dct['nexus_path'] = u''
+            dct['nexus_path'] = nexus_path or u''
             dct['normalization'] = normalization
             dct['output'] = output
             dct['shape'] = shp
 
-            if device in dontdisplay:
-                dct['plot_axes'] = []
-                dct['plot_type'] = 0
-                dct['ndim'] = len(dct['shape'] or [])
-            elif dct['shape'] and len(dct['shape']) == 1:
-                dct['plot_axes'] = ['<idx>']
-                dct['plot_type'] = 1
-                dct['ndim'] = 1
-            elif dct['shape'] and len(dct['shape']) == 2:
-                dct['plot_axes'] = ['<idx>', '<idx>']
-                dct['plot_type'] = 2
-                dct['ndim'] = 2
-            else:
-                dct['plot_axes'] = ['<mov>']
-                dct['plot_type'] = 1
-                dct['ndim'] = 0
+            dct['plot_type'], dct['plot_axes'], dct['ndim'] = \
+                cls.plotSettings(
+                    dct['shape'], device in dontdisplay, plot_type)
 
             if valuerefenabled is not None:
                 dct['value_ref_enabled'] = valuerefenabled
@@ -1802,7 +1924,8 @@ class ProfileManager(object):
         return index
 
     @classmethod
-    def __addTangoChannel(cls, cnf, ctrl, device, record, dontdisplay, index):
+    def __addTangoChannel(cls, cnf, ctrl, device, record, dontdisplay, index,
+                          nexus_path=u'', data_units=u'', plot_type=None):
         """ adds tango channel into mntgrp configuration dictionary
 
         :param cnf: mntgrp configuration dictionary
@@ -1817,6 +1940,13 @@ class ProfileManager(object):
         :type dontdisplay: :obj:`list` <:obj:`str`>
         :param index: channel index
         :type index: :obj:`int`
+        :param nexus_path: nexus path
+        :type nexus_path: :obj:`str`
+        :param data_units: data units, units of the attribute if empty
+        :type data_units: :obj:`str`
+        :param plot_type: plot type, i.e. Spectrum (1) or Image (2),
+                          the default one of the shape if None
+        :type plot_type: :obj:`int`
         :returns: next index
         :rtype: :obj:`int`
         """
@@ -1840,7 +1970,7 @@ class ProfileManager(object):
             dct['_unit_id'] = u'0'
             dct['conditioning'] = u''
             dct['data_type'] = dt
-            dct['data_units'] = ut
+            dct['data_units'] = data_units or ut
             dct['enabled'] = True
             dct['full_name'] = fullname
             dct['index'] = index
@@ -1848,27 +1978,14 @@ class ProfileManager(object):
             dct['instrument'] = None
             dct['label'] = Utils.tostr(label)
             dct['name'] = Utils.tostr(device)
-            dct['nexus_path'] = u''
+            dct['nexus_path'] = nexus_path or u''
             dct['normalization'] = 0
             dct['output'] = True
             dct['shape'] = shp
 
-            if device in dontdisplay:
-                dct['plot_axes'] = []
-                dct['plot_type'] = 0
-                dct['ndim'] = len(dct['shape'] or [])
-            elif dct['shape'] and len(dct['shape']) == 1:
-                dct['plot_axes'] = ['<idx>']
-                dct['plot_type'] = 1
-                dct['ndim'] = 1
-            elif dct['shape'] and len(dct['shape']) == 2:
-                dct['plot_axes'] = ['<idx>', '<idx>']
-                dct['plot_type'] = 2
-                dct['ndim'] = 2
-            else:
-                dct['plot_axes'] = ['<mov>']
-                dct['plot_type'] = 1
-                dct['ndim'] = 0
+            dct['plot_type'], dct['plot_axes'], dct['ndim'] = \
+                cls.plotSettings(
+                    dct['shape'], device in dontdisplay, plot_type)
 
             dct['source'] = Utils.tostr(source)
             ctrlChannels[fullname] = dct
