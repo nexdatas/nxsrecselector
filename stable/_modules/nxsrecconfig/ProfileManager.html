@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.ProfileManager &#8212; nxsrecconfig 4.18.0 documentation</title>
+    <title>nxsrecconfig.ProfileManager &#8212; nxsrecconfig 4.19.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=aab723a2"></script>
+    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.18</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
@@ -167,7 +168,7 @@
 
 <span class="kn">import</span> <span class="nn">json</span>
 
-<span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="n">TangoUtils</span><span class="p">,</span> <span class="n">PoolUtils</span><span class="p">,</span> <span class="n">Utils</span>
+<span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="n">TangoUtils</span><span class="p">,</span> <span class="n">PoolUtils</span><span class="p">,</span> <span class="n">Utils</span><span class="p">,</span> <span class="n">DEFAULT_UNITS</span>
 <span class="kn">from</span> <span class="nn">.Describer</span> <span class="kn">import</span> <span class="n">Describer</span>
 
 <span class="k">try</span><span class="p">:</span>
@@ -179,6 +180,10 @@
 
 
 <span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) default data names</span>
+<span class="c1">#: (:obj:`list` &lt;:obj:`int`&gt;) plot types of channel properties,</span>
+<span class="c1">#:    i.e. Spectrum (1) and Image (2), No (0) is set by UnplottedComponents</span>
+<span class="n">PLOT_TYPES</span> <span class="o">=</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span>
+
 <span class="n">DEFAULT_RECORD_KEYS</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;serialno&#39;</span><span class="p">,</span> <span class="s1">&#39;end_time&#39;</span><span class="p">,</span> <span class="s1">&#39;start_time&#39;</span><span class="p">,</span>
                        <span class="s1">&#39;point_nb&#39;</span><span class="p">,</span> <span class="s1">&#39;timestamps&#39;</span><span class="p">,</span> <span class="s1">&#39;scan_title&#39;</span><span class="p">,</span>
                        <span class="s1">&#39;filename&#39;</span><span class="p">,</span> <span class="s1">&#39;end_reason&#39;</span><span class="p">]</span>
@@ -942,8 +947,9 @@
             <span class="k">if</span> <span class="s2">&quot;conditioning&quot;</span> <span class="ow">in</span> <span class="n">props</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="p">{}</span>
         <span class="n">instrument</span> <span class="o">=</span> <span class="n">props</span><span class="p">[</span><span class="s2">&quot;instrument&quot;</span><span class="p">]</span> \
             <span class="k">if</span> <span class="s2">&quot;instrument&quot;</span> <span class="ow">in</span> <span class="n">props</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="p">{}</span>
-        <span class="c1"># nexus_path = props[&quot;nexus_path&quot;] \</span>
-        <span class="c1">#     if &quot;nexus_path&quot; in props.keys() else {}</span>
+        <span class="n">nexus_path</span> <span class="o">=</span> <span class="n">props</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;nexus_path&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">data_units</span> <span class="o">=</span> <span class="n">props</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;data_units&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">plot_type</span> <span class="o">=</span> <span class="n">props</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;plot_type&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="n">normalization</span> <span class="o">=</span> <span class="n">props</span><span class="p">[</span><span class="s2">&quot;normalization&quot;</span><span class="p">]</span> \
             <span class="k">if</span> <span class="s2">&quot;normalization&quot;</span> <span class="ow">in</span> <span class="n">props</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="p">{}</span>
         <span class="n">output</span> <span class="o">=</span> <span class="n">props</span><span class="p">[</span><span class="s2">&quot;output&quot;</span><span class="p">]</span> \
@@ -977,12 +983,13 @@
                 <span class="k">if</span> <span class="n">al</span> <span class="ow">in</span> <span class="n">conditioning</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span>
                 <span class="n">instrument</span><span class="p">[</span><span class="n">al</span><span class="p">]</span>
                 <span class="k">if</span> <span class="n">al</span> <span class="ow">in</span> <span class="n">instrument</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-                <span class="c1"># nexus_path[al]</span>
-                <span class="c1"># if al in nexus_path.keys() else u&#39;&#39;,</span>
                 <span class="n">normalization</span><span class="p">[</span><span class="n">al</span><span class="p">]</span>
                 <span class="k">if</span> <span class="n">al</span> <span class="ow">in</span> <span class="n">normalization</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
                 <span class="n">output</span><span class="p">[</span><span class="n">al</span><span class="p">]</span>
                 <span class="k">if</span> <span class="n">al</span> <span class="ow">in</span> <span class="n">output</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="n">nexus_path</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">al</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span>
+                <span class="n">data_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">al</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span>
+                <span class="n">plot_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">al</span><span class="p">),</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">masterTimerFirst</span> <span class="ow">and</span> <span class="n">al</span> <span class="o">==</span> <span class="n">timer</span><span class="p">:</span>
                 <span class="n">index</span> <span class="o">=</span> <span class="n">curindex</span>
@@ -1029,7 +1036,9 @@
         <span class="n">valuerefpattern</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">conditioning</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">instrument</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="c1"># nexus_path = {}</span>
+        <span class="n">nexus_path</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">data_units</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">plot_type</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">normalization</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">output</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__clearChannels</span><span class="p">(</span><span class="n">dsg</span><span class="p">,</span> <span class="n">hel</span><span class="p">,</span> <span class="n">compdatasources</span><span class="p">)</span>
@@ -1041,11 +1050,12 @@
             <span class="n">tangods</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__readChannels</span><span class="p">(</span>
                 <span class="n">conf</span><span class="p">,</span> <span class="n">timers</span><span class="p">,</span> <span class="n">dsg</span><span class="p">,</span> <span class="n">hel</span><span class="p">,</span> <span class="n">synchronizer</span><span class="p">,</span> <span class="n">synchronization</span><span class="p">,</span> <span class="n">idch</span><span class="p">,</span>
                 <span class="n">valuerefenabled</span><span class="p">,</span> <span class="n">valuerefpattern</span><span class="p">,</span> <span class="n">conditioning</span><span class="p">,</span> <span class="n">instrument</span><span class="p">,</span>
-                <span class="n">normalization</span><span class="p">,</span> <span class="n">output</span>
-                <span class="c1"># , nexus_path</span>
+                <span class="n">normalization</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="n">nexus_path</span><span class="p">,</span> <span class="n">data_units</span><span class="p">,</span> <span class="n">plot_type</span>
             <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__readTangoChannels</span><span class="p">(</span>
-                <span class="n">conf</span><span class="p">,</span> <span class="n">tangods</span><span class="p">,</span> <span class="n">dsg</span><span class="p">,</span> <span class="n">hel</span><span class="p">,</span> <span class="n">synchronizer</span><span class="p">,</span> <span class="n">synchronization</span><span class="p">)</span>
+                <span class="n">conf</span><span class="p">,</span> <span class="n">tangods</span><span class="p">,</span> <span class="n">dsg</span><span class="p">,</span> <span class="n">hel</span><span class="p">,</span> <span class="n">synchronizer</span><span class="p">,</span> <span class="n">synchronization</span><span class="p">,</span>
+                <span class="n">nexus_path</span><span class="o">=</span><span class="n">nexus_path</span><span class="p">,</span> <span class="n">data_units</span><span class="o">=</span><span class="n">data_units</span><span class="p">,</span>
+                <span class="n">plot_type</span><span class="o">=</span><span class="n">plot_type</span><span class="p">)</span>
             <span class="n">otimers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__reorderTimers</span><span class="p">(</span><span class="n">conf</span><span class="p">,</span> <span class="n">timers</span><span class="p">,</span> <span class="n">dsg</span><span class="p">,</span> <span class="n">hel</span><span class="p">,</span> <span class="n">avtimers</span><span class="p">)</span>
             <span class="n">ochs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__reorderChannels</span><span class="p">(</span><span class="n">idch</span><span class="p">)</span>
 
@@ -1056,9 +1066,19 @@
         <span class="n">props</span><span class="p">[</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">valuerefpattern</span>
         <span class="n">props</span><span class="p">[</span><span class="s2">&quot;conditioning&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">conditioning</span>
         <span class="n">props</span><span class="p">[</span><span class="s2">&quot;instrument&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">instrument</span>
-        <span class="c1"># props[&quot;nexus_path&quot;] = nexus_path</span>
+        <span class="c1"># nexus_path and data_units are also used by datasources outside</span>
+        <span class="c1"># the measurement group, so they are updated and not replaced</span>
+        <span class="k">for</span> <span class="n">pname</span><span class="p">,</span> <span class="n">pvalues</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">&quot;nexus_path&quot;</span><span class="p">,</span> <span class="n">nexus_path</span><span class="p">),</span>
+                               <span class="p">(</span><span class="s2">&quot;data_units&quot;</span><span class="p">,</span> <span class="n">data_units</span><span class="p">)]:</span>
+            <span class="k">if</span> <span class="n">pvalues</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">props</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pname</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
+                    <span class="n">props</span><span class="p">[</span><span class="n">pname</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="n">props</span><span class="p">[</span><span class="n">pname</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">pvalues</span><span class="p">)</span>
         <span class="n">props</span><span class="p">[</span><span class="s2">&quot;normalization&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">normalization</span>
         <span class="n">props</span><span class="p">[</span><span class="s2">&quot;output&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">output</span>
+        <span class="k">if</span> <span class="n">plot_type</span> <span class="ow">or</span> <span class="s2">&quot;plot_type&quot;</span> <span class="ow">in</span> <span class="n">props</span><span class="p">:</span>
+            <span class="c1"># profiles without plot types are not changed</span>
+            <span class="n">props</span><span class="p">[</span><span class="s2">&quot;plot_type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">plot_type</span>
 
         <span class="n">changed</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="n">jdsg</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">dsg</span><span class="p">)</span>
@@ -1129,8 +1149,8 @@
                        <span class="n">synchronization</span><span class="p">,</span> <span class="n">idch</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">valuerefenabled</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                        <span class="n">valuerefpattern</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">conditioning</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                        <span class="n">instrument</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                       <span class="n">normalization</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="kc">None</span>
-                       <span class="c1"># , nexus_path=u&#39;&#39;</span>
+                       <span class="n">normalization</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                       <span class="n">nexus_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data_units</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">plot_type</span><span class="o">=</span><span class="kc">None</span>
                        <span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; reads channels from mntgrp configutation</span>
 
@@ -1161,6 +1181,12 @@
 <span class="sd">        :type normalization: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
 <span class="sd">        :param output: channel output</span>
 <span class="sd">        :type output: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
+<span class="sd">        :param nexus_path: channel nexus path</span>
+<span class="sd">        :type nexus_path: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
+<span class="sd">        :param data_units: channel data units</span>
+<span class="sd">        :type data_units: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
+<span class="sd">        :param plot_type: channel plot types different from default ones</span>
+<span class="sd">        :type plot_type: :obj:`dict` &lt;:obj:`int`, :obj:`int`&gt;</span>
 <span class="sd">        :returns: tango datasources list with elements (name, label, source)</span>
 <span class="sd">        :rtype: :obj:`list` &lt; [:obj:`str` , :obj:`str` , :obj:`str` ] &gt;</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -1216,11 +1242,9 @@
                                 <span class="n">ch</span><span class="p">[</span><span class="s2">&quot;instrument&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                             <span class="n">instrument</span><span class="p">[</span><span class="n">ch</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]]</span> <span class="o">=</span> \
                                 <span class="n">ch</span><span class="p">[</span><span class="s2">&quot;instrument&quot;</span><span class="p">]</span>
-                        <span class="c1"># if nexus_path is not None and \</span>
-                        <span class="c1">#         &#39;nexus_path&#39; in ch and \</span>
-                        <span class="c1">#         ch[&quot;nexus_path&quot;] is not None:</span>
-                        <span class="c1">#     nexus_path[ch[&#39;name&#39;]] = \</span>
-                        <span class="c1">#         ch[&quot;nexus_path&quot;]</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">__readPathUnits</span><span class="p">(</span>
+                            <span class="n">ch</span><span class="p">,</span> <span class="n">ch</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">],</span> <span class="n">nexus_path</span><span class="p">,</span> <span class="n">data_units</span><span class="p">)</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">__readPlotType</span><span class="p">(</span><span class="n">ch</span><span class="p">,</span> <span class="n">ch</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">],</span> <span class="n">plot_type</span><span class="p">)</span>
                         <span class="k">if</span> <span class="n">normalization</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> \
                                 <span class="s1">&#39;normalization&#39;</span> <span class="ow">in</span> <span class="n">ch</span> <span class="ow">and</span> \
                                 <span class="n">ch</span><span class="p">[</span><span class="s2">&quot;normalization&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> \
@@ -1242,8 +1266,99 @@
                                 <span class="n">ctrl</span><span class="p">[</span><span class="s1">&#39;synchronization&#39;</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">tangods</span>
 
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">__readPathUnits</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">ch</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">nexus_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data_units</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; reads nexus_path and data_units of a mntgrp channel,</span>
+<span class="sd">        i.e. values set in the profile, without empty or default ones</span>
+
+<span class="sd">        :param ch: mntgrp channel configuration</span>
+<span class="sd">        :type ch: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :param name: channel name in the profile</span>
+<span class="sd">        :type name: :obj:`str`</span>
+<span class="sd">        :param nexus_path: channel nexus path</span>
+<span class="sd">        :type nexus_path: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
+<span class="sd">        :param data_units: channel data units</span>
+<span class="sd">        :type data_units: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">nexus_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ch</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;nexus_path&quot;</span><span class="p">):</span>
+            <span class="n">nexus_path</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">ch</span><span class="p">[</span><span class="s2">&quot;nexus_path&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">data_units</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> \
+                <span class="n">ch</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;data_units&quot;</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DEFAULT_UNITS</span><span class="p">:</span>
+            <span class="n">data_units</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">ch</span><span class="p">[</span><span class="s2">&quot;data_units&quot;</span><span class="p">]</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">__readPlotType</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">ch</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">plot_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; reads plot_type of a mntgrp channel if it is not the default</span>
+<span class="sd">        plot type of the channel shape</span>
+
+<span class="sd">        :param ch: mntgrp channel configuration</span>
+<span class="sd">        :type ch: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :param name: channel name in the profile</span>
+<span class="sd">        :type name: :obj:`str`</span>
+<span class="sd">        :param plot_type: channel plot types</span>
+<span class="sd">        :type plot_type: :obj:`dict` &lt;:obj:`int`, :obj:`int`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">plot_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">ptype</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ch</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;plot_type&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">ptype</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">PLOT_TYPES</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">ch</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">shape</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">int</span><span class="p">(</span><span class="n">ch</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ndim&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+                <span class="n">shape</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">ptype</span> <span class="o">!=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">plotSettings</span><span class="p">(</span><span class="n">shape</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span>
+            <span class="n">plot_type</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">ptype</span>
+
+<div class="viewcode-block" id="ProfileManager.plotSettings">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.ProfileManager.ProfileManager.plotSettings">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">plotSettings</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">hidden</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">plottype</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides plot settings of a mntgrp channel</span>
+
+<span class="sd">        :param shape: channel shape</span>
+<span class="sd">        :type shape: :obj:`list` &lt;:obj:`int`&gt;</span>
+<span class="sd">        :param hidden: if the channel is not plotted</span>
+<span class="sd">        :type hidden: :obj:`bool`</span>
+<span class="sd">        :param plottype: plot type of channel properties, i.e. Spectrum (1)</span>
+<span class="sd">                         or Image (2), the default one of the shape if None</span>
+<span class="sd">        :type plottype: :obj:`int`</span>
+<span class="sd">        :returns: (plot_type, plot_axes, ndim)</span>
+<span class="sd">        :rtype: (:obj:`int`, :obj:`list` &lt;:obj:`str`&gt;, :obj:`int`)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">shape</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">hidden</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mi">0</span><span class="p">,</span> <span class="p">[],</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">ptype</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">ndim</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">],</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">ptype</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">ndim</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">,</span> <span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">],</span> <span class="mi">2</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">ptype</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">ndim</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="p">[</span><span class="s1">&#39;&lt;mov&gt;&#39;</span><span class="p">],</span> <span class="mi">0</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">plottype</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">plottype</span><span class="p">)</span> <span class="k">if</span> <span class="n">plottype</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="n">plottype</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">plottype</span> <span class="ow">in</span> <span class="n">PLOT_TYPES</span> <span class="ow">and</span> <span class="n">plottype</span> <span class="o">!=</span> <span class="n">ptype</span><span class="p">:</span>
+            <span class="n">ptype</span> <span class="o">=</span> <span class="n">plottype</span>
+            <span class="k">if</span> <span class="n">ptype</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="c1"># a spectrum of each point or a trend of the scan</span>
+                <span class="n">axes</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">]</span> <span class="k">if</span> <span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="p">[</span><span class="s1">&#39;&lt;mov&gt;&#39;</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="c1"># an image of each point or an image of the scan</span>
+                <span class="n">axes</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">,</span> <span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">]</span> <span class="k">if</span> <span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">[</span><span class="s1">&#39;&lt;mov&gt;&#39;</span><span class="p">,</span> <span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">ptype</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">ndim</span></div>
+
+
     <span class="k">def</span> <span class="nf">__readTangoChannels</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">conf</span><span class="p">,</span> <span class="n">tangods</span><span class="p">,</span> <span class="n">dsg</span><span class="p">,</span> <span class="n">hel</span><span class="p">,</span> <span class="n">synchronizer</span><span class="p">,</span>
-                            <span class="n">synchronization</span><span class="p">,</span> <span class="n">idch</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+                            <span class="n">synchronization</span><span class="p">,</span> <span class="n">idch</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                            <span class="n">nexus_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data_units</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                            <span class="n">plot_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; reads Tango channels from mntgrp configutation</span>
 
 <span class="sd">        :param conf: mntgrp configuration</span>
@@ -1261,6 +1376,12 @@
 <span class="sd">        :type idch: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
 <span class="sd">        :param hel: list of hidden elements</span>
 <span class="sd">        :type hel: :obj:`list` &lt;:obj:`str`&gt;</span>
+<span class="sd">        :param nexus_path: channel nexus path</span>
+<span class="sd">        :type nexus_path: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
+<span class="sd">        :param data_units: channel data units</span>
+<span class="sd">        :type data_units: :obj:`dict` &lt;:obj:`int`, :obj:`str`&gt;</span>
+<span class="sd">        :param plot_type: channel plot types different from default ones</span>
+<span class="sd">        :type plot_type: :obj:`dict` &lt;:obj:`int`, :obj:`int`&gt;</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">tangods</span> <span class="ow">and</span> <span class="n">NXSTOOLS</span><span class="p">:</span>
             <span class="n">jds</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">createDataSources</span><span class="p">(</span><span class="n">tangods</span><span class="p">,</span> <span class="n">dsg</span><span class="p">)</span>
@@ -1284,6 +1405,9 @@
                                     <span class="n">hel</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
                                 <span class="k">if</span> <span class="n">idch</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s1">&#39;index&#39;</span> <span class="ow">in</span> <span class="n">ch</span><span class="p">:</span>
                                     <span class="n">idch</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">ch</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">])]</span> <span class="o">=</span> <span class="n">ch</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">__readPathUnits</span><span class="p">(</span>
+                                    <span class="n">ch</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">nexus_path</span><span class="p">,</span> <span class="n">data_units</span><span class="p">)</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">__readPlotType</span><span class="p">(</span><span class="n">ch</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">plot_type</span><span class="p">)</span>
                                 <span class="k">if</span> <span class="s1">&#39;synchronizer&#39;</span> <span class="ow">in</span> <span class="n">ctrl</span> <span class="ow">and</span> \
                                    <span class="n">ctrl</span><span class="p">[</span><span class="s1">&#39;synchronizer&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="s1">&#39;software&#39;</span><span class="p">:</span>
                                     <span class="n">synchronizer</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> \
@@ -1755,8 +1879,8 @@
                     <span class="n">valuerefpattern</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                     <span class="n">conditioning</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span>
                     <span class="n">instrument</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                    <span class="n">normalization</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="kc">True</span>
-                    <span class="c1"># , nexus_path=u&#39;&#39;</span>
+                    <span class="n">normalization</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="n">nexus_path</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">data_units</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">plot_type</span><span class="o">=</span><span class="kc">None</span>
                     <span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; adds device into configuration dictionary</span>
 
@@ -1790,6 +1914,13 @@
 <span class="sd">        :type normalization: :obj:`str`</span>
 <span class="sd">        :param output: output</span>
 <span class="sd">        :type output: :obj:`str`</span>
+<span class="sd">        :param nexus_path: nexus path</span>
+<span class="sd">        :type nexus_path: :obj:`str`</span>
+<span class="sd">        :param data_units: data units, units of the attribute if empty</span>
+<span class="sd">        :type data_units: :obj:`str`</span>
+<span class="sd">        :param plot_type: plot type, i.e. Spectrum (1) or Image (2),</span>
+<span class="sd">                          the default one of the shape if None</span>
+<span class="sd">        :type plot_type: :obj:`int`</span>
 <span class="sd">        :returns: next device index</span>
 <span class="sd">        :rtype: :obj:`int`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -1814,8 +1945,8 @@
                                       <span class="n">valuerefpattern</span><span class="p">,</span>
                                       <span class="n">conditioning</span><span class="p">,</span>
                                       <span class="n">instrument</span><span class="p">,</span>
-                                      <span class="n">normalization</span><span class="p">,</span> <span class="n">output</span>
-                                      <span class="c1"># , nexus_path</span>
+                                      <span class="n">normalization</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span>
+                                      <span class="n">nexus_path</span><span class="p">,</span> <span class="n">data_units</span><span class="p">,</span> <span class="n">plot_type</span>
                                       <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">describer</span> <span class="o">=</span> <span class="n">Describer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__configServer</span><span class="p">)</span>
@@ -1827,7 +1958,8 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">__addController</span><span class="p">(</span><span class="n">cnf</span><span class="p">,</span> <span class="n">ctrl</span><span class="p">,</span> <span class="n">fulltimer</span><span class="p">)</span>
                     <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__addTangoChannel</span><span class="p">(</span>
                         <span class="n">cnf</span><span class="p">,</span> <span class="n">ctrl</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">js</span><span class="p">[</span><span class="s2">&quot;record&quot;</span><span class="p">]),</span>
-                        <span class="n">dontdisplay</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
+                        <span class="n">dontdisplay</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">nexus_path</span><span class="p">,</span> <span class="n">data_units</span><span class="p">,</span>
+                        <span class="n">plot_type</span><span class="p">)</span>
         <span class="n">synchronization</span> <span class="o">=</span> <span class="n">synchronization</span> <span class="ow">or</span> <span class="kc">None</span>
         <span class="n">synchronizer</span> <span class="o">=</span> <span class="n">synchronizer</span> <span class="ow">or</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">synchronization</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1907,8 +2039,8 @@
                      <span class="n">source</span><span class="p">,</span> <span class="n">valuerefenabled</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">valuerefpattern</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                      <span class="n">conditioning</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span>
                      <span class="n">instrument</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-                     <span class="n">normalization</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="kc">True</span>
-                     <span class="c1"># , nexus_path=u&#39;&#39;</span>
+                     <span class="n">normalization</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                     <span class="n">nexus_path</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">data_units</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">plot_type</span><span class="o">=</span><span class="kc">None</span>
                      <span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; adds channel into mngrp configuration dictionary</span>
 
@@ -1938,6 +2070,13 @@
 <span class="sd">        :type normalization: :obj:`str`</span>
 <span class="sd">        :param output: output</span>
 <span class="sd">        :type output: :obj:`str`</span>
+<span class="sd">        :param nexus_path: nexus path</span>
+<span class="sd">        :type nexus_path: :obj:`str`</span>
+<span class="sd">        :param data_units: data units, units of the attribute if empty</span>
+<span class="sd">        :type data_units: :obj:`str`</span>
+<span class="sd">        :param plot_type: plot type, i.e. Spectrum (1) or Image (2),</span>
+<span class="sd">                          the default one of the shape if None</span>
+<span class="sd">        :type plot_type: :obj:`int`</span>
 <span class="sd">        :returns: next index</span>
 <span class="sd">        :rtype: :obj:`int`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -1956,7 +2095,7 @@
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;_unit_id&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="sa">u</span><span class="s1">&#39;0&#39;</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;conditioning&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">conditioning</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;data_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dt</span>
-            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;data_units&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">ut</span>
+            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;data_units&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">data_units</span> <span class="ow">or</span> <span class="n">ut</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;enabled&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;full_name&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">fullname</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;index&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">index</span>
@@ -1964,27 +2103,14 @@
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;instrument&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">instrument</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;label&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
-            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;nexus_path&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span>
+            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;nexus_path&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">nexus_path</span> <span class="ow">or</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;normalization&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">normalization</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">output</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">shp</span>
 
-            <span class="k">if</span> <span class="n">device</span> <span class="ow">in</span> <span class="n">dontdisplay</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[])</span>
-            <span class="k">elif</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="k">elif</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">,</span> <span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;mov&gt;&#39;</span><span class="p">]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">],</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">],</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> \
+                <span class="bp">cls</span><span class="o">.</span><span class="n">plotSettings</span><span class="p">(</span>
+                    <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">],</span> <span class="n">device</span> <span class="ow">in</span> <span class="n">dontdisplay</span><span class="p">,</span> <span class="n">plot_type</span><span class="p">)</span>
 
             <span class="k">if</span> <span class="n">valuerefenabled</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;value_ref_enabled&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">valuerefenabled</span>
@@ -1998,7 +2124,8 @@
         <span class="k">return</span> <span class="n">index</span>
 
     <span class="nd">@classmethod</span>
-    <span class="k">def</span> <span class="nf">__addTangoChannel</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">cnf</span><span class="p">,</span> <span class="n">ctrl</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">dontdisplay</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">__addTangoChannel</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">cnf</span><span class="p">,</span> <span class="n">ctrl</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">dontdisplay</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span>
+                          <span class="n">nexus_path</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">data_units</span><span class="o">=</span><span class="sa">u</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">plot_type</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; adds tango channel into mntgrp configuration dictionary</span>
 
 <span class="sd">        :param cnf: mntgrp configuration dictionary</span>
@@ -2013,6 +2140,13 @@
 <span class="sd">        :type dontdisplay: :obj:`list` &lt;:obj:`str`&gt;</span>
 <span class="sd">        :param index: channel index</span>
 <span class="sd">        :type index: :obj:`int`</span>
+<span class="sd">        :param nexus_path: nexus path</span>
+<span class="sd">        :type nexus_path: :obj:`str`</span>
+<span class="sd">        :param data_units: data units, units of the attribute if empty</span>
+<span class="sd">        :type data_units: :obj:`str`</span>
+<span class="sd">        :param plot_type: plot type, i.e. Spectrum (1) or Image (2),</span>
+<span class="sd">                          the default one of the shape if None</span>
+<span class="sd">        :type plot_type: :obj:`int`</span>
 <span class="sd">        :returns: next index</span>
 <span class="sd">        :rtype: :obj:`int`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -2036,7 +2170,7 @@
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;_unit_id&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="sa">u</span><span class="s1">&#39;0&#39;</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;conditioning&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;data_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dt</span>
-            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;data_units&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">ut</span>
+            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;data_units&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">data_units</span> <span class="ow">or</span> <span class="n">ut</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;enabled&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;full_name&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">fullname</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;index&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">index</span>
@@ -2044,27 +2178,14 @@
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;instrument&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;label&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
-            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;nexus_path&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span>
+            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;nexus_path&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">nexus_path</span> <span class="ow">or</span> <span class="sa">u</span><span class="s1">&#39;&#39;</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;normalization&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;output&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">shp</span>
 
-            <span class="k">if</span> <span class="n">device</span> <span class="ow">in</span> <span class="n">dontdisplay</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[])</span>
-            <span class="k">elif</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="k">elif</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">])</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">,</span> <span class="s1">&#39;&lt;idx&gt;&#39;</span><span class="p">]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&lt;mov&gt;&#39;</span><span class="p">]</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-                <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_type&#39;</span><span class="p">],</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;plot_axes&#39;</span><span class="p">],</span> <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span> <span class="o">=</span> \
+                <span class="bp">cls</span><span class="o">.</span><span class="n">plotSettings</span><span class="p">(</span>
+                    <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;shape&#39;</span><span class="p">],</span> <span class="n">device</span> <span class="ow">in</span> <span class="n">dontdisplay</span><span class="p">,</span> <span class="n">plot_type</span><span class="p">)</span>
 
             <span class="n">dct</span><span class="p">[</span><span class="s1">&#39;source&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
             <span class="n">ctrlChannels</span><span class="p">[</span><span class="n">fullname</span><span class="p">]</span> <span class="o">=</span> <span class="n">dct</span>

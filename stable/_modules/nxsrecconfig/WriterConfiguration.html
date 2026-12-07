@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.18.0 documentation</title>
+    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.19.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=aab723a2"></script>
+    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.18</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
@@ -184,6 +185,7 @@
     <span class="kn">import</span> <span class="nn">PyTango</span> <span class="k">as</span> <span class="nn">tango</span>
 
 <span class="kn">from</span> <span class="nn">.TangoHosts</span> <span class="kn">import</span> <span class="n">tangoHostError</span>
+<span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="n">DEFAULT_UNITS</span>
 
 
 <div class="viewcode-block" id="NumpyEncoder">
@@ -614,6 +616,11 @@
                 <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_item</span><span class="p">(</span><span class="n">dd</span><span class="p">,</span> <span class="s2">&quot;shape&quot;</span><span class="p">)</span>
                 <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_item</span><span class="p">(</span><span class="n">dd</span><span class="p">,</span> <span class="s2">&quot;dtype&quot;</span><span class="p">)</span>
                 <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;strategy&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;STEP&#39;</span>
+                <span class="c1"># units of the channel, i.e. data_units of the measurement</span>
+                <span class="c1"># group, by default units of the channel attribute</span>
+                <span class="n">units</span> <span class="o">=</span> <span class="n">_optional_item</span><span class="p">(</span><span class="n">dd</span><span class="p">,</span> <span class="s2">&quot;data_units&quot;</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">units</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DEFAULT_UNITS</span><span class="p">:</span>
+                    <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;unit&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">units</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__addValueRef</span><span class="p">(</span><span class="n">mdd</span><span class="p">,</span> <span class="n">dd</span><span class="p">,</span> <span class="n">alias</span><span class="p">)</span>
                 <span class="n">lddict</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">mdd</span><span class="p">)</span>
         <span class="n">fields</span> <span class="o">=</span> <span class="p">{}</span>
@@ -723,6 +730,7 @@
             <span class="c1"># one reference string per scan point instead of a frame</span>
             <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="n">mdd</span><span class="p">[</span><span class="s2">&quot;dtype&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;string&quot;</span>
+            <span class="n">mdd</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;unit&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
     <span class="k">def</span> <span class="nf">__frameDType</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mdd</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; provides the dtype of frames referenced by channel values</span>

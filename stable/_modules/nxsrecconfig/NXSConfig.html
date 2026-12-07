@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.NXSConfig &#8212; nxsrecconfig 4.18.0 documentation</title>
+    <title>nxsrecconfig.NXSConfig &#8212; nxsrecconfig 4.19.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=aab723a2"></script>
+    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.18</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
@@ -268,6 +269,10 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">poolBlacklist</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">PoolBlacklist</span> <span class="ow">or</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">TangoHostTimeout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">tangoHostTimeout</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">TangoHostTimeout</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">stepAttributes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">StepAttributes</span> <span class="ow">or</span> <span class="s2">&quot;target&quot;</span>
+        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">warn_stream</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">timerFilters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">TimerFilters</span> <span class="ow">or</span> <span class="p">[</span>
             <span class="s2">&quot;*dgg*&quot;</span><span class="p">,</span> <span class="s2">&quot;*/timer/*&quot;</span><span class="p">,</span> <span class="s2">&quot;*/ctctrl0*&quot;</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">masterTimerFirst</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">MasterTimerFirst</span><span class="p">)</span>
@@ -372,6 +377,18 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">debug_stream</span><span class="p">(</span><span class="s2">&quot;In read_MacroServer()&quot;</span><span class="p">)</span>
         <span class="n">attr</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">macroServer</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="NXSRecSelector.read_StepAttributes">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.NXSConfig.NXSRecSelector.read_StepAttributes">[docs]</a>
+    <span class="k">def</span> <span class="nf">read_StepAttributes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">attr</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; Read StepAttributes attribute</span>
+
+<span class="sd">        :param attr: read attribute</span>
+<span class="sd">        :type attr: :class:`tango.Attribute`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">debug_stream</span><span class="p">(</span><span class="s2">&quot;In read_StepAttributes()&quot;</span><span class="p">)</span>
+        <span class="n">attr</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">stepAttributes</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="NXSRecSelector.read_Backend">
@@ -2617,6 +2634,13 @@
         <span class="p">[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevVarStringArray</span><span class="p">,</span>
          <span class="s2">&quot;blacklist of pools&quot;</span><span class="p">,</span>
          <span class="p">[]],</span>
+        <span class="s1">&#39;StepAttributes&#39;</span><span class="p">:</span>
+        <span class="p">[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevString</span><span class="p">,</span>
+         <span class="s2">&quot;mode of attributes of STEP fields in h5maps of BLISS scans, &quot;</span>
+         <span class="s2">&quot;i.e. target: attributes of the linked BLISS datasets, &quot;</span>
+         <span class="s2">&quot;dataset: datasets of the profile with their attributes, &quot;</span>
+         <span class="s2">&quot;none: no attributes&quot;</span><span class="p">,</span>
+         <span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">]],</span>
         <span class="s1">&#39;TangoHostTimeout&#39;</span><span class="p">:</span>
         <span class="p">[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevDouble</span><span class="p">,</span>
          <span class="s2">&quot;timeout in seconds of probing other tango hosts before &quot;</span>
@@ -2966,6 +2990,15 @@
                  <span class="s1">&#39;label&#39;</span><span class="p">:</span> <span class="s2">&quot;CacheComponent&quot;</span><span class="p">,</span>
                  <span class="s1">&#39;description&#39;</span><span class="p">:</span> <span class="s2">&quot;current cache compoent name&quot;</span><span class="p">,</span>
              <span class="p">}],</span>
+        <span class="s1">&#39;StepAttributes&#39;</span><span class="p">:</span>
+            <span class="p">[[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevString</span><span class="p">,</span>
+              <span class="n">tango</span><span class="o">.</span><span class="n">SCALAR</span><span class="p">,</span>
+              <span class="n">tango</span><span class="o">.</span><span class="n">READ</span><span class="p">],</span>
+             <span class="p">{</span>
+                 <span class="s1">&#39;label&#39;</span><span class="p">:</span> <span class="s2">&quot;StepAttributes&quot;</span><span class="p">,</span>
+                 <span class="s1">&#39;description&#39;</span><span class="p">:</span> <span class="s2">&quot;mode of attributes of STEP fields &quot;</span>
+                 <span class="s2">&quot;in h5maps of BLISS scans, i.e. target, dataset or none&quot;</span><span class="p">,</span>
+            <span class="p">}],</span>
         <span class="s1">&#39;Backend&#39;</span><span class="p">:</span>
             <span class="p">[[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevString</span><span class="p">,</span>
               <span class="n">tango</span><span class="o">.</span><span class="n">SCALAR</span><span class="p">,</span>
