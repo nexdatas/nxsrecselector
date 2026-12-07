@@ -32,7 +32,7 @@ import numpy
 
 from nxsrecconfig import BlissH5Map
 from nxsrecconfig.BlissScanMeta import (
-    NXSScanMeta, h5map_value, h5map_to_nxdict, entry_metadata)
+    NXSScanMeta, h5map_value, h5map_to_nxdict, entry_metadata, log_summary)
 
 try:
     from WriterConfiguration_test import FakeSelector, Log, source
@@ -375,6 +375,76 @@ class BlissScanMetaTest(unittest.TestCase):
         # a new scan opens a new entry
         init2 = meta(Scan(scan_nb=13, title="ct 1"))
         self.assertEqual(init2["title"], "ct 1")
+
+    def test_log_summary(self):
+        summary = log_summary("mg1", {
+            "nexus_components": "source __dynamic_component__1 slit source",
+            "nexus_init_datasources": "energy title",
+            "nexus_step_datasources": "exp_c01 roby",
+            "mgchannels": "roby exp_c01",
+        }, "module")
+        self.assertEqual(summary["@NX_class"], "NXcollection")
+        self.assertEqual(summary["profile"], "mg1")
+        # removed dynamic components are not listed
+        self.assertEqual(summary["components"], ["slit", "source"])
+        self.assertEqual(summary["init_datasources"], ["energy", "title"])
+        self.assertEqual(summary["step_datasources"], ["exp_c01", "roby"])
+        # channels in their order
+        self.assertEqual(summary["channels"], ["roby", "exp_c01"])
+        self.assertEqual(summary["config_device"], "module")
+        self.assertEqual(summary["python_version"], sys.version)
+        import nxsrecconfig
+        self.assertEqual(summary["nxsrecselector_version"],
+                         nxsrecconfig.__version__)
+        json.dumps(summary)
+        # empty values are not stored
+        summary = log_summary()
+        self.assertEqual(
+            sorted(ky for ky in summary
+                   if not ky.endswith("_version")), ["@NX_class"])
+
+    @unittest.skipUnless(WRITER, "nxswriter or nxstools not available")
+    def test_scan_logs(self):
+        selector = ProfileSelector(
+            profiles={"mg1": profile()},
+            components=["source"],
+            cpsources={"source": [source("energy", "INIT"),
+                                  source("exp_c01")]})
+        selector.configDevice = "p09/nxsconfigserver/1"
+        meta = NXSScanMeta(selector, profile="mg1", log=Log())
+        scan = Scan(scan_nb=12, title="ascan", channels={"axis:roby": {}},
+                    filename="/tmp/nxsscanmeta_logs.h5")
+        init = meta(scan)
+        logs = init["nexus_logs"]
+        self.assertEqual(logs["@NX_class"], "NXcollection")
+        self.assertEqual(logs["profile"], "mg1")
+        self.assertTrue("source" in logs["components"])
+        self.assertFalse(any(cp.startswith("__dynamic_component__")
+                             for cp in logs["components"]))
+        self.assertEqual(logs["config_device"], "p09/nxsconfigserver/1")
+        self.assertTrue("nexus__entry__1_xml" not in json.dumps(init))
+        final = meta(scan)
+        # the summary is stored at the scan start
+        self.assertTrue("nexus_logs" not in final)
+
+        # without the summary
+        if BLISS:
+            scanmeta = ScanMeta()
+        else:
+            context = fake_scan_meta()
+            fake = context.__enter__()
+            scanmeta = fake.ScanMeta()
+        try:
+            meta.register(scanmeta, h5map=False, logs=False)
+            init = meta(Scan(scan_nb=13, title="ct 1"))
+            self.assertTrue("nexus_logs" not in init)
+        finally:
+            meta.unregister()
+            if not BLISS:
+                context.__exit__(None, None, None)
+        # unregister restores the defaults
+        init = meta(Scan(scan_nb=14, title="ct 1"))
+        self.assertTrue("nexus_logs" in init)
 
     @unittest.skipUnless(WRITER, "nxswriter or nxstools not available")
     def test_session(self):
@@ -947,6 +1017,151 @@ class BlissH5MapTest(unittest.TestCase):
                 scan, {fname: mapping(energy)}, timing.END)
             self.assertEqual(hook.fields, {})
             self.assertEqual(hook.overlays, {})
+        finally:
+            meta.unregister()
+            if not BLISS:
+                context.__exit__(None, None, None)
+        self.assertEqual(registry.hooks, [])
+
+    LOGS = {
+        "python_version": ("3.13", {}),
+        "nexus__entry__1_xml": ("<definition/>", {
+            "nexdatas_strategy": "CONFIG"}),
+    }
+
+    def test_add_logs(self):
+        mapping = bliss_mapping()
+        log = Log()
+        self.assertEqual(BlissH5Map.addLogs(mapping, self.LOGS, log), 2)
+        logs = mapping["children"]["12.1"]["children"]["nexus_logs"]
+        self.assertEqual(logs["attributes"], {"NX_class": "NXcollection"})
+        conf = logs["children"]["configuration"]
+        self.assertEqual(conf["attributes"], {"NX_class": "NXcollection"})
+        self.assertEqual(conf["children"]["nexus__entry__1_xml"], {
+            "type": "dataset", "value": "<definition/>",
+            "attributes": {"nexdatas_strategy": "CONFIG"}})
+        self.assertEqual(conf["children"]["python_version"]["value"],
+                         "3.13")
+        # existing fields are kept
+        conf["children"]["python_version"]["value"] = "bliss"
+        self.assertEqual(BlissH5Map.addLogs(mapping, self.LOGS, log), 0)
+        self.assertEqual(conf["children"]["python_version"]["value"],
+                         "bliss")
+
+        # the summary group of the scan metadata is extended
+        mapping = bliss_mapping()
+        entry = mapping["children"]["12.1"]["children"]
+        entry["nexus_logs"] = {
+            "type": "group", "attributes": {"NX_class": "NXcollection"},
+            "children": {"profile": {"type": "dataset", "attributes": {},
+                                     "value": "mg1"}}}
+        self.assertEqual(BlissH5Map.addLogs(mapping, self.LOGS, log), 2)
+        self.assertEqual(
+            sorted(entry["nexus_logs"]["children"].keys()),
+            ["configuration", "profile"])
+
+        # not a group
+        mapping = bliss_mapping()
+        entry = mapping["children"]["12.1"]["children"]
+        entry["nexus_logs"] = {"type": "dataset", "attributes": {},
+                               "value": "x"}
+        self.assertEqual(BlissH5Map.addLogs(mapping, self.LOGS, log), 0)
+        self.assertTrue(any("/12.1/nexus_logs is not a group" in w
+                            for w in log.warnings()))
+        self.assertEqual(entry["nexus_logs"]["value"], "x")
+
+    def test_add_logs_models(self):
+        try:
+            from blissdata import h5map
+            h5map.Group.model_validate
+        except Exception as e:
+            self.skipTest(str(e))
+        mapping = h5map.Group.model_validate(bliss_mapping())
+        self.assertEqual(BlissH5Map.addLogs(
+            mapping, self.LOGS, Log(), items=BlissH5Map.ModelItems()), 2)
+        # the logs are kept in the JSON of the scan info
+        dumped = h5map.Group.model_validate(
+            json.loads(json.dumps(mapping.model_dump(mode="json"))))
+        conf = dumped.children["12.1"].children["nexus_logs"] \
+            .children["configuration"]
+        field = conf.children["nexus__entry__1_xml"]
+        self.assertEqual(str(field.value.root), "<definition/>")
+        self.assertEqual(
+            str(field.attributes["nexdatas_strategy"].root), "CONFIG")
+        self.assertEqual(
+            str(conf.attributes["NX_class"].root), "NXcollection")
+
+    @unittest.skipUnless(WRITER, "nxswriter or nxstools not available")
+    def test_registry_xml_logs(self):
+        registry = FakeHookRegistry()
+        timing = registry.META_TIMING
+        log = Log()
+        hook = BlissH5Map.installHook(registry=registry, log=log)
+        selector = ProfileSelector(profiles={"mg1": profile()},
+                                   components=["source"])
+        meta = NXSScanMeta(selector, profile="mg1", log=log)
+        if BLISS:
+            scanmeta = ScanMeta()
+        else:
+            context = fake_scan_meta()
+            fake = context.__enter__()
+            scanmeta = fake.ScanMeta()
+
+        fname = "/tmp/nxsscanmeta_xmllogs.h5"
+
+        def configuration(mappings):
+            entry = mappings[fname]["children"]["12.1"]["children"]
+            if "nexus_logs" not in entry:
+                return None
+            return entry["nexus_logs"]["children"]["configuration"][
+                "children"]
+
+        try:
+            # the XML configuration only in the h5maps
+            meta.register(scanmeta, xmllogs=True)
+            scan = Scan(scan_nb=12, title="ascan", filename=fname,
+                        channels={"axis:roby": {}})
+            init = meta(scan)
+            self.assertTrue("<definition>" not in json.dumps(init))
+            self.assertTrue("nexus_logs" in init)
+            conf = configuration(registry.apply_h5map_hooks(
+                scan, {fname: bliss_mapping()}, timing.START))
+            self.assertEqual(conf["nexus__entry__1_xml"]["value"], XML)
+            self.assertEqual(
+                conf["nexus__entry__1_xml"]["attributes"][
+                    "nexdatas_strategy"], "CONFIG")
+            self.assertEqual(conf["python_version"]["value"], sys.version)
+            scan.scan_info["end_time"] = "2026-12-07T10:00:00+01:00"
+            meta(scan)
+            # also in the last h5maps of the scan
+            conf = configuration(registry.apply_h5map_hooks(
+                scan, {fname: bliss_mapping()}, timing.END))
+            self.assertEqual(conf["nexus__entry__1_xml"]["value"], XML)
+            self.assertEqual(hook.logs, {})
+
+            # configurations larger than the limit
+            meta.unregister()
+            hook = BlissH5Map.installHook(registry=registry, log=log)
+            meta.register(scanmeta, xmllogs=True, xmllimit=100)
+            scan = Scan(scan_nb=13, title="ascan", filename=fname)
+            meta(scan)
+            self.assertTrue(any("is larger than 100 bytes" in w
+                                for w in log.warnings()))
+            mappings = registry.apply_h5map_hooks(
+                scan, {fname: bliss_mapping()}, timing.START)
+            self.assertEqual(configuration(mappings), None)
+            meta(scan)
+
+            # without the XML configuration by default
+            meta.unregister()
+            hook = BlissH5Map.installHook(registry=registry, log=log)
+            meta.register(scanmeta)
+            scan = Scan(scan_nb=14, title="ascan", filename=fname)
+            meta(scan)
+            mappings = registry.apply_h5map_hooks(
+                scan, {fname: bliss_mapping()}, timing.START)
+            self.assertEqual(configuration(mappings), None)
+            meta(scan)
         finally:
             meta.unregister()
             if not BLISS:

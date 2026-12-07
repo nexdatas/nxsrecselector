@@ -47,6 +47,7 @@ import datetime
 import json
 import logging
 import posixpath
+import sys
 
 import numpy
 
@@ -61,6 +62,67 @@ END_SKIP = ["STEP", "INIT"]
 
 #: (:obj:`list` <:obj:`str`>) fields exported as links to scan data
 STEP_SKIP = ["INIT", "FINAL"]
+
+#: (:obj:`int`) default size limit of the XML configuration in bytes,
+#:    which is stored in the h5maps of scans, see :meth:`NXSScanMeta.register`
+XML_LOGS_LIMIT = 200000
+
+#: (:obj:`str`) prefix of dynamic components which are removed after
+#:    the configuration is created
+DYNAMIC_PREFIX = "__dynamic_component__"
+
+
+def _version(module):
+    """ provides the version of a python package
+
+    :param module: module name
+    :type module: :obj:`str`
+    :returns: version or None
+    :rtype: :obj:`str`
+    """
+    try:
+        import importlib
+        return str(importlib.import_module(module).__version__)
+    except Exception:
+        return None
+
+
+def log_summary(profile=None, variables=None, configdevice=None):
+    """ provides a summary of the NeXus profile configuration of a scan,
+    i.e. the ``nexus_logs`` group of the scan entry
+
+    :param profile: profile name
+    :type profile: :obj:`str`
+    :param variables: configuration variables of the scan, see
+                      :class:`nxsrecconfig.WriterConfiguration`
+    :type variables: :obj:`dict` <:obj:`str`, `any`>
+    :param configdevice: configuration server device or ``module``
+    :type configdevice: :obj:`str`
+    :returns: NeXus dictionary of the ``nexus_logs`` group
+    :rtype: :obj:`dict` <:obj:`str`, `any`>
+    """
+    variables = variables or {}
+
+    def names(key, ordered=False):
+        values = [str(nm) for nm in str(variables.get(key) or "").split()]
+        return values if ordered else sorted(set(values))
+
+    summary = {"@NX_class": "NXcollection"}
+    for name, value in [
+            ("profile", str(profile or "")),
+            ("components", [cp for cp in names("nexus_components")
+                            if not cp.startswith(DYNAMIC_PREFIX)]),
+            ("init_datasources", names("nexus_init_datasources")),
+            ("step_datasources", names("nexus_step_datasources")),
+            ("channels", names("mgchannels", True)),
+            ("config_device", str(configdevice or "")),
+            ("nxsrecselector_version", _version("nxsrecconfig")),
+            ("nxswriter_version", _version("nxswriter")),
+            ("nxstools_version", _version("nxstools")),
+            ("python_version", str(sys.version))]:
+        if value:
+            summary[name] = value
+    return summary
 
 
 def h5map_value(value):
@@ -265,6 +327,16 @@ class NXSScanMeta(object):
         #: (:obj:`str`) mode of attributes of STEP fields,
         #:    the StepAttributes of the selector if None
         self.__stepattributes = None
+        #: (:obj:`bool`) add the summary of the profile configuration
+        #:    to the scan entry
+        self.__logs = True
+        #: (:obj:`bool`) add the XML configuration to the h5maps of scans
+        self.__xmllogs = False
+        #: (:obj:`int`) size limit of the XML configuration in bytes
+        self.__xmllimit = XML_LOGS_LIMIT
+        #: (:obj:`dict` <:obj:`str`, `any`>) summary of the last
+        #:    configuration, see :func:`log_summary`
+        self.summary = None
 
     @property
     def selector(self):
@@ -283,7 +355,8 @@ class NXSScanMeta(object):
         return self.__selector
 
     def register(self, scanmeta=None, category="", name="nexdatas",
-                 links=False, h5map=True, stepattributes=None):
+                 links=False, h5map=True, stepattributes=None,
+                 logs=True, xmllogs=False, xmllimit=XML_LOGS_LIMIT):
         """ registers the metadata in the BLISS user scan metadata
 
         The empty category merges the metadata into the scan entry.
@@ -308,6 +381,18 @@ class NXSScanMeta(object):
                        with their attributes, ``none``: no attributes,
                        the ``StepAttributes`` of the selector if None
         :type stepattributes: :obj:`str`
+        :param logs: add a summary of the profile configuration, i.e.
+                     the profile, components, datasources and versions,
+                     to the ``nexus_logs`` group of the scan entry
+        :type logs: :obj:`bool`
+        :param xmllogs: add the XML configuration of the profile to
+                        ``nexus_logs/configuration`` of the scan entry in
+                        the h5maps of scans, if BLISS generates h5maps,
+                        i.e. not to the scan metadata
+        :type xmllogs: :obj:`bool`
+        :param xmllimit: size limit of the XML configuration in bytes,
+                         larger configurations are not added
+        :type xmllimit: :obj:`int`
         """
         from bliss.scanning.scan_meta import META_TIMING, get_user_scan_meta
         if scanmeta is None:
@@ -329,7 +414,10 @@ class NXSScanMeta(object):
                     "NXSScanMeta: stepattributes '%s' is not one of %s"
                     % (stepattributes, ", ".join(STEP_ATTRIBUTES)))
         self.__stepattributes = stepattributes
-        if links or h5map:
+        self.__logs = bool(logs)
+        self.__xmllogs = bool(xmllogs)
+        self.__xmllimit = int(xmllimit)
+        if links or h5map or xmllogs:
             from .BlissH5Map import installHook
             try:
                 self.__hook = installHook(log=self.log)
@@ -337,8 +425,13 @@ class NXSScanMeta(object):
                 if links:
                     raise
                 # e.g. BLISS without h5maps
-                self.log.debug(
-                    "NXSScanMeta: h5map hook is not installed: %s" % e)
+                if xmllogs:
+                    self.log.warning(
+                        "NXSScanMeta: the XML configuration is not stored, "
+                        "BLISS does not generate h5maps: %s" % e)
+                else:
+                    self.log.debug(
+                        "NXSScanMeta: h5map hook is not installed: %s" % e)
 
     def unregister(self):
         """ removes the metadata from the BLISS user scan metadata
@@ -354,6 +447,9 @@ class NXSScanMeta(object):
             self.__hook = None
         self.__links = False
         self.__stepattributes = None
+        self.__logs = True
+        self.__xmllogs = False
+        self.__xmllimit = XML_LOGS_LIMIT
         self.__closeAll()
 
     def __call__(self, scan):
@@ -467,6 +563,8 @@ class NXSScanMeta(object):
             except Exception as e:
                 self.log.warning("NXSScanMeta: %s" % str(e))
         data.update(udata)
+        self.summary = log_summary(
+            profile, variables, getattr(selector, "configDevice", None))
         return xml, {"data": data}
 
     def __writer(self, filename, xml, record):
@@ -523,7 +621,36 @@ class NXSScanMeta(object):
             self.__setOverlay(writer, scan_info)
         h5map = writer.getFile().h5map(skip=START_SKIP)
         self.__setFields(scan_info, h5map)
-        return entry_metadata(h5map)
+        self.__setLogs(scan_info, xml)
+        metadata = entry_metadata(h5map)
+        if self.__logs and self.summary and "nexus_logs" not in metadata:
+            metadata["nexus_logs"] = dict(self.summary)
+        return metadata
+
+    def __setLogs(self, scan_info, xml):
+        """ sets the XML configuration of the scan for the h5map hook
+
+        :param scan_info: scan info
+        :type scan_info: :obj:`dict` <:obj:`str`, `any`>
+        :param xml: XML configuration
+        :type xml: :obj:`str`
+        """
+        if self.__hook is None or not self.__xmllogs or not xml:
+            return
+        size = len(str(xml).encode("utf-8"))
+        if size > self.__xmllimit:
+            self.log.warning(
+                "NXSScanMeta: the XML configuration (%s bytes) is larger "
+                "than %s bytes, it is not stored" % (size, self.__xmllimit))
+            self.__hook.setLogs(scan_info, None)
+            return
+        self.__hook.setLogs(scan_info, {
+            "python_version": (str(sys.version), {}),
+            "nexus__entry__1_xml": (str(xml), {
+                "nexdatas_strategy": "CONFIG",
+                "nexdatas_source":
+                '<datasource name="nxsdatawriter_xmlsettings" type="" />'}),
+        })
 
     def __setFields(self, scan_info, h5map, update=False):
         """ sets INIT or FINAL fields of the scan for the h5map hook

@@ -81,6 +81,12 @@ TYPED_ITEMS = {"inline", "inline_b64"}
 #:   the dtype of the data
 SKIP_ATTRIBUTES = ["type"]
 
+#: (:obj:`str`) group of logs of the NeXus profile in NXentry groups
+LOGS_GROUP = "nexus_logs"
+
+#: (:obj:`str`) group of the configuration logs in :data:`LOGS_GROUP`
+LOGS_CONFIGURATION = "configuration"
+
 
 def fieldAttributes(item):
     """ provides attributes of a field of the profile for BLISS datasets
@@ -552,6 +558,19 @@ class DictItems(object):
         """
         return copy.deepcopy(item)
 
+    def string(self, value, attributes):
+        """ creates a dataset of a string
+
+        :param value: string value
+        :type value: :obj:`str`
+        :param attributes: dataset attributes
+        :type attributes: :obj:`dict` <:obj:`str`, `any`>
+        :returns: h5map dataset
+        :rtype: :obj:`dict` <:obj:`str`, `any`>
+        """
+        return {"type": "dataset", "attributes": dict(attributes),
+                "value": str(value)}
+
 
 class ModelItems(object):
 
@@ -632,6 +651,21 @@ class ModelItems(object):
         if item.get("type") == "inline":
             return self.module.Inline(**item)
         return self.module.InlineBase64(**item)
+
+    def string(self, value, attributes):
+        """ creates a dataset of a string
+
+        :param value: string value
+        :type value: :obj:`str`
+        :param attributes: dataset attributes
+        :type attributes: :obj:`dict` <:obj:`str`, `any`>
+        :returns: h5map dataset
+        :rtype: :class:`blissdata.h5map.Dataset`
+        """
+        return self.module.Dataset(
+            value=self.module.InlineRaw(str(value)),
+            attributes={key: self.module.InlineRaw(val)
+                        for key, val in attributes.items()})
 
 
 def findItem(root, path):
@@ -935,6 +969,57 @@ def applyFields(mapping, fields, log=None, items=None, reported=None):
     return typed
 
 
+def addLogs(mapping, logs, log=None, items=None):
+    """ adds configuration logs of a profile, e.g. its XML configuration,
+    to ``nexus_logs/configuration`` groups of NXentry groups of an h5map
+
+    Existing fields of BLISS are kept.
+
+    :param mapping: h5map of the scan file
+    :type mapping: :obj:`dict` or :class:`blissdata.h5map.Group`
+    :param logs: string values and attributes of fields by their names
+    :type logs: :obj:`dict` <:obj:`str`,
+                (:obj:`str`, :obj:`dict` <:obj:`str`, `any`>)>
+    :param log: logger
+    :type log: :class:`logging.Logger`
+    :param items: item factory, :class:`DictItems` if None
+    :type items: :class:`DictItems` or :class:`ModelItems`
+    :returns: number of added fields
+    :rtype: :obj:`int`
+    """
+    items = items or DictItems()
+    added = 0
+    for ename, entry in (_get(mapping, "children") or {}).items():
+        if itemType(entry) != "group" or attributeValue(
+                (_get(entry, "attributes") or {}).get("NX_class")) \
+                != "NXentry":
+            continue
+        group = entry
+        for gname in [LOGS_GROUP, LOGS_CONFIGURATION]:
+            children = _get(group, "children")
+            if children is None:
+                group = None
+                break
+            if gname not in children:
+                children[gname] = items.group({"NX_class": "NXcollection"})
+            elif itemType(children[gname]) != "group":
+                if log:
+                    log.warning(
+                        "nxsrecconfig: /%s/%s is not a group, the logs of "
+                        "the NeXus profile are not written" % (ename, gname))
+                group = None
+                break
+            group = children[gname]
+        if group is None:
+            continue
+        children = _get(group, "children")
+        for name, (value, attributes) in logs.items():
+            if name not in children:
+                children[name] = items.string(value, attributes or {})
+                added += 1
+    return added
+
+
 def scanKey(scan_info):
     """ provides the key of a scan
 
@@ -969,6 +1054,9 @@ class NXSH5MapHook(object):
         #: (:obj:`dict` <:obj:`tuple`, :obj:`str`>) modes of attributes of
         #:    STEP fields by scans
         self.modes = {}
+        #: (:obj:`dict` <:obj:`tuple`, :obj:`dict`>) configuration logs
+        #:    of the profile by scans
+        self.logs = {}
         #: (callable) the original h5map generator
         self.original = None
         #: (:obj:`module`) module of the h5map generator
@@ -1017,8 +1105,24 @@ class NXSH5MapHook(object):
         else:
             self.fields.pop(key, None)
 
+    def setLogs(self, scan_info, logs):
+        """ sets configuration logs of the profile of a scan,
+        e.g. its XML configuration, see :func:`addLogs`
+
+        :param scan_info: scan info
+        :type scan_info: :obj:`dict` <:obj:`str`, `any`>
+        :param logs: string values and attributes of fields by their names
+        :type logs: :obj:`dict` <:obj:`str`,
+                    (:obj:`str`, :obj:`dict` <:obj:`str`, `any`>)>
+        """
+        key = scanKey(scan_info)
+        if logs:
+            self.logs[key] = dict(logs)
+        else:
+            self.logs.pop(key, None)
+
     def clear(self, scan_info):
-        """ removes overlay and fields of a scan
+        """ removes overlay, fields and logs of a scan
 
         :param scan_info: scan info
         :type scan_info: :obj:`dict` <:obj:`str`, `any`>
@@ -1028,6 +1132,7 @@ class NXSH5MapHook(object):
         self.fields.pop(key, None)
         self.reported.pop(key, None)
         self.modes.pop(key, None)
+        self.logs.pop(key, None)
 
     def apply(self, scan_info, mappings, end=None):
         """ adds profile links to the h5maps of a scan and keeps
@@ -1048,13 +1153,14 @@ class NXSH5MapHook(object):
         overlay = self.overlays.get(key)
         fields = self.fields.get(key)
         mode = self.modes.get(key, STEP_ATTRIBUTES[0])
+        logs = self.logs.get(key)
         reported = self.reported.setdefault(key, set())
         if end is None:
             end = "end_reason" in scan_info
         if end:
             # the last h5map of the scan
             self.clear(scan_info)
-        if not overlay and not fields:
+        if not overlay and not fields and not logs:
             return mappings
         for filename in list(mappings.keys()):
             if posixpath.normpath(str(filename)) != key[0]:
@@ -1067,6 +1173,8 @@ class NXSH5MapHook(object):
             if overlay:
                 addProfileLinks(mapping, overlay, self.log, items, mode,
                                 reported)
+            if logs:
+                addLogs(mapping, logs, self.log, items)
         return mappings
 
     def blissHook(self, scan, mappings, timing):

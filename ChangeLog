@@ -8,6 +8,8 @@
 	* create datasources of tango sources without tango host, i.e. domain/family/member/attribute or alias/attribute of the default tango host, in CreateDataSources, synchronized snapshots, pool motors and tango channels of measurement groups, and report sources which cannot be created in CreateDataSources instead of skipping them silently (nxselector#77)
 	* add tests for CreateDataSources (#8), SyncSnapshot (#7), WritePoolMotorPositions (#76), the configuration server module mode (#2), also running the NXSRecSelector server, and for sardana user data in the INIT mode (#118)
 	* retry writing device properties in server tests with a longer timeout of the tango database (#251)
+	* add a summary of the profile configuration, i.e. the profile, components, datasources, channels, the configuration server and versions, to the nexus_logs group of entries of BLISS scans, and the logs option of NXSScanMeta.register and setup_nexdatas
+	* add the XML configuration of the profile to nexus_logs/configuration of entries in the h5maps of BLISS scans, i.e. not to the scan metadata, with a size limit, and the xmllogs and xmllimit options of NXSScanMeta.register and setup_nexdatas, off by default
 	* tagged as v4.20.0
 
 2026-12-07 Jan Kotanski <jankotan@gmail.com>
