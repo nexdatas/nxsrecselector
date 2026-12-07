@@ -1,4 +1,12 @@
 2026-12-07 Jan Kotanski <jankotan@gmail.com>
+	* keep pool motors covered by preselected components in the datasource preselection when WritePoolMotorPositions is set, i.e. compare names of pool motors (#76)
+	* fix deleteProfile for the configuration server module mode, i.e. ConfigDevice=module (#2)
+	* store the profile after SyncProfile or fetchProfile changes its preselection, also when CheckDescription is off or preselect does not change it (#7)
+	* accept ``dsname tangosource`` pairs separated by spaces, commas or semicolons in CreateDataSources, with ':' kept in sources, i.e. host:port, and raise an error for an odd number of items (#8)
+	* add tests for CreateDataSources (#8), SyncSnapshot (#7), WritePoolMotorPositions (#76), the configuration server module mode (#2), also running the NXSRecSelector server, and for sardana user data in the INIT mode (#118)
+	* retry writing device properties in server tests with a longer timeout of the tango database (#251)
+
+2026-12-07 Jan Kotanski <jankotan@gmail.com>
 	* persist the nexus_path channel property in measurement groups, i.e. update it from nexus_path of measurement group channels, without removing paths of other datasources (#142)
 	* add units of channels to fields of dynamic components, i.e. data_units of measurement group channels reported by sardana, by default units of their attributes (#141)
 	* add the data_units channel property, i.e. units of fields in dynamic components which override units of channels, also of datasources outside the measurement group, persisted as data_units of measurement group channels (#141)

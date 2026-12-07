@@ -207,6 +207,29 @@ class SettingsModesTest(Settings_test.SettingsTest):
             sorted(self.storedDataSources().keys()),
             sorted(dss.keys()))
 
+        # name and source pairs, sources with tango host and port
+        rs.createDataSources("myplain %s, myplain2;tango://%s" % (
+            self.source("ScalarUShort"), self.source("ScalarUChar")))
+        dss2 = self.storedDataSources()
+        self.assertEqual(
+            sorted(dss2.keys()),
+            sorted(list(dss.keys()) + ["myplain", "myplain2"]))
+        self.assertEqual(
+            dsrecord(dss2["myplain"]),
+            ("myplain", self._device, "ScalarUShort", self._host,
+             self._port, "__CLIENT__"))
+        self.assertEqual(
+            dsrecord(dss2["myplain2"]),
+            ("myplain2", self._device, "ScalarUChar", self._host,
+             self._port, "__CLIENT__"))
+
+        # odd number of items
+        self.assertRaises(
+            Exception, rs.createDataSources,
+            "myodd %s myodd2" % self.source("ScalarString"))
+        self.assertEqual(
+            sorted(self.storedDataSources().keys()), sorted(dss2.keys()))
+
     def tangoDataSource(self, name, attr, host=True):
         """ provides xml of a TANGO datasource of the test server
 
@@ -319,8 +342,15 @@ class SettingsModesTest(Settings_test.SettingsTest):
                 ("snap_new", self._device, "ScalarUShort", self._host,
                  self._port, "__CLIENT__"))
 
+            # the synchronized preselection is stored
+            stored = json.loads(json.loads(
+                self._cf.dp.GetCommandVariable("SELDICT"))["nxsmntgrp"])
+            self.assertEqual(
+                json.loads(stored["ComponentPreselection"]), cps)
+            self.assertEqual(
+                json.loads(stored["DataSourcePreselection"]), dss)
+
             # the stored preselection is kept without the snapshot
-            rs.storeProfile()
             MSUtils.setEnv(
                 'PreScanSnapshot', [], list(self._ms.ms.keys())[0])
             rs.syncProfile()

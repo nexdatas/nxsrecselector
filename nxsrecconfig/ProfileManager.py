@@ -693,6 +693,8 @@ class ProfileManager(object):
                     self.defaultPreselectedComponents)
                 if self.checkdescription:
                     self.__selector.preselect()
+                # preselect() stores the profile only if it changes it
+                self.__selector.storeSelection()
         elif sync and (self.__syncsnapshot
                        or self.__writepoolmotorpositions
                        or self.writeallmotorpositions):
@@ -701,6 +703,8 @@ class ProfileManager(object):
             if changed:
                 if self.checkdescription:
                     self.__selector.preselect()
+                # preselect() stores the profile only if it changes it
+                self.__selector.storeSelection()
 
     def __createMntGrpConf(self, datasources,
                            componentdatasources, description):
