@@ -10,6 +10,7 @@
 	* retry writing device properties in server tests with a longer timeout of the tango database (#251)
 	* add a summary of the profile configuration, i.e. the profile, components, datasources, channels, the configuration server and versions, to the nexus_logs group of entries of BLISS scans, and the logs option of NXSScanMeta.register and setup_nexdatas
 	* add the XML configuration of the profile to nexus_logs/configuration of entries in the h5maps of BLISS scans, i.e. not to the scan metadata, with a size limit, and the xmllogs and xmllimit options of NXSScanMeta.register and setup_nexdatas, off by default
+	* log a warning instead of raising an error in NXSScanMeta.register and setup_nexdatas with links for BLISS without h5maps, i.e. older than 2.3.0, where the scan metadata is provided without STEP links
 	* tagged as v4.20.0
 
 2026-12-07 Jan Kotanski <jankotan@gmail.com>

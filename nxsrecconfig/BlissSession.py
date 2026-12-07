@@ -684,7 +684,8 @@ def setup_nexdatas(selector=None, links=False, userdata=None, canfail=True,
 
     :param selector: NXSRecSelector device name or proxy
     :type selector: :obj:`str` or `any`
-    :param links: add STEP fields of the profiles as links to scan data
+    :param links: add STEP fields of the profiles as links to scan data,
+                  if BLISS generates h5maps (BLISS >= 2.3.0)
     :type links: :obj:`bool`
     :param userdata: user data of CLIENT datasources
                      or a function without arguments returning them

@@ -521,6 +521,59 @@ class BlissScanMetaTest(unittest.TestCase):
         self.assertTrue("nexdatas" not in cat.metadata)
         scanmetaclass.remove_categories([""])
 
+    @unittest.skipUnless(WRITER, "nxswriter or nxstools not available")
+    def test_register_without_h5maps(self):
+        """ links and XML logs with BLISS older than 2.3.0, i.e. without
+        h5maps, are reported instead of raising """
+        selector = ProfileSelector(
+            profiles={"mg1": profile()}, components=["source"],
+            cpsources={"source": [source("energy", "INIT"),
+                                  source("exp_c01")]})
+        log = Log()
+        meta = NXSScanMeta(selector, profile="mg1", log=log)
+
+        def install(*args, **kwargs):
+            raise ImportError("No module named 'bliss.scanning.h5map_hooks'")
+
+        original = BlissH5Map.installHook
+        BlissH5Map.installHook = install
+        if BLISS:
+            scanmeta = ScanMeta()
+        else:
+            context = fake_scan_meta()
+            fake = context.__enter__()
+            scanmeta = fake.ScanMeta()
+        try:
+            for links, xmllogs, messages in [
+                    (True, False, ["STEP fields are not linked"]),
+                    (False, True, ["XML configuration is not stored"]),
+                    (True, True, ["STEP fields are not linked",
+                                  "XML configuration is not stored"]),
+                    (False, False, [])]:
+                log.messages[:] = []
+                meta.register(scanmeta, links=links, xmllogs=xmllogs)
+                warnings = log.warnings()
+                self.assertEqual(len(warnings), len(messages), warnings)
+                for message in messages:
+                    self.assertTrue(any(message in w for w in warnings))
+                # the scan metadata is provided without the h5map hook
+                scan = Scan(scan_nb=12, title="ascan",
+                            filename="/tmp/nxsscanmeta_old.h5",
+                            channels={"axis:roby": {}})
+                init = meta(scan)
+                self.assertEqual(init["title"], "ascan")
+                self.assertTrue("nexus_logs" in init)
+                self.assertEqual(
+                    init["instrument"]["source"]["energy"], [6.0])
+                scan.scan_info["end_time"] = "2026-12-07T10:00:00+01:00"
+                self.assertTrue("end_time" in meta(scan))
+                meta.unregister()
+        finally:
+            BlissH5Map.installHook = original
+            meta.unregister()
+            if not BLISS:
+                context.__exit__(None, None, None)
+
 
 class FakeScanModule(object):
     """ stand-in of bliss.scanning.scan with the h5map generator """

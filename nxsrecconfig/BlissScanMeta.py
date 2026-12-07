@@ -368,7 +368,9 @@ class NXSScanMeta(object):
         :param name: metadata name in the category
         :type name: :obj:`str`
         :param links: add STEP fields of the profile as links to
-                      the scan data, see :mod:`nxsrecconfig.BlissH5Map`
+                      the scan data, see :mod:`nxsrecconfig.BlissH5Map`,
+                      if BLISS generates h5maps (BLISS >= 2.3.0),
+                      otherwise a warning is logged
         :type links: :obj:`bool`
         :param h5map: keep dtypes of INIT and FINAL fields and report
                       fields provided by BLISS in the h5maps of scans,
@@ -422,14 +424,17 @@ class NXSScanMeta(object):
             try:
                 self.__hook = installHook(log=self.log)
             except Exception as e:
+                # e.g. BLISS without h5maps, i.e. older than 2.3.0
                 if links:
-                    raise
-                # e.g. BLISS without h5maps
+                    self.log.warning(
+                        "NXSScanMeta: STEP fields are not linked, "
+                        "BLISS does not generate h5maps: %s" % e)
+                    self.__links = False
                 if xmllogs:
                     self.log.warning(
                         "NXSScanMeta: the XML configuration is not stored, "
                         "BLISS does not generate h5maps: %s" % e)
-                else:
+                if not links and not xmllogs:
                     self.log.debug(
                         "NXSScanMeta: h5map hook is not installed: %s" % e)
 
