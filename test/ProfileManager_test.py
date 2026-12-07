@@ -4316,6 +4316,7 @@ class ProfileManagerTest(unittest.TestCase):
             se["ChannelProperties"] = json.dumps({
                 "nexus_path": {"scalar2_long": lpath, "other": opath},
                 "data_units": {"scalar2_long": "mm", "other": "s"},
+                "plot_type": {"scalar2_long": 2},
             })
 
             def mgchannels(cnf):
@@ -4337,12 +4338,20 @@ class ProfileManagerTest(unittest.TestCase):
             self.assertEqual(chs["scalar2_short"]["nexus_path"], "")
             self.assertEqual(chs["scalar2_short"]["data_units"],
                              self.smychsXX["scalar2_short"]["data_units"])
+            # plot type of channel properties, default by shape
+            self.assertEqual(chs["scalar2_long"]["plot_type"], 2)
+            self.assertEqual(chs["scalar2_long"]["plot_axes"],
+                             ["<mov>", "<idx>"])
+            self.assertEqual(chs["scalar2_short"]["plot_type"], 1)
+            self.assertEqual(chs["scalar2_short"]["plot_axes"], ["<mov>"])
 
             # measurement group -> profile
             spath = "/entry:NXentry/short"
             chs["scalar2_short"]["nexus_path"] = spath
             chs["scalar2_short"]["data_units"] = "keV"
             chs["scalar2_long"]["data_units"] = "No unit"
+            chs["scalar2_long"]["plot_type"] = 1
+            chs["scalar2_short"]["plot_type"] = 2
             mgdp.Configuration = json.dumps(cnf)
             mgt.importMntGrp()
             props = json.loads(se["ChannelProperties"])
@@ -4355,12 +4364,17 @@ class ProfileManagerTest(unittest.TestCase):
                 props["data_units"],
                 {"scalar2_long": "mm", "scalar2_short": "keV",
                  "other": "s"})
+            # only plot types different from defaults
+            self.assertEqual(props["plot_type"], {"scalar2_short": 2})
 
             mgt.updateProfile()
             chs = mgchannels(json.loads(mgdp.Configuration))
             self.assertEqual(chs["scalar2_short"]["nexus_path"], spath)
             self.assertEqual(chs["scalar2_short"]["data_units"], "keV")
             self.assertEqual(chs["scalar2_long"]["data_units"], "mm")
+            self.assertEqual(chs["scalar2_short"]["plot_type"], 2)
+            self.assertEqual(chs["scalar2_long"]["plot_type"], 1)
+            self.assertEqual(chs["scalar2_long"]["plot_axes"], ["<mov>"])
         finally:
             try:
                 mgt.deleteProfile("nxsmntgrp")
