@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.18.0 documentation</title>
+    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.19.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=aab723a2"></script>
+    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.18</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.16.1/index.html">v4.16.1</a></li>
@@ -238,6 +239,9 @@
         <span class="c1">#: (:obj:`dict` &lt;:obj:`str` , :obj:`list` &lt;:obj:`int`&gt; &gt; ) \</span>
         <span class="c1">#:       alias nexus types dictionary</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__nexusshapes</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="c1">#: (:obj:`dict` &lt;:obj:`str` , :obj:`str`&gt; ) \</span>
+        <span class="c1">#:       alias nexus units dictionary</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__nexusunits</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="c1">#: (:class:`tango.Database` ) pytango database server</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__db</span> <span class="o">=</span> <span class="n">tango</span><span class="o">.</span><span class="n">Database</span><span class="p">()</span>
@@ -338,7 +342,8 @@
     <span class="c1">#</span>
 <div class="viewcode-block" id="DynamicComponent.setLabelParams">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.DynamicComponent.DynamicComponent.setLabelParams">[docs]</a>
-    <span class="k">def</span> <span class="nf">setLabelParams</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">paths</span><span class="p">,</span> <span class="n">links</span><span class="p">,</span> <span class="n">types</span><span class="p">,</span> <span class="n">shapes</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">setLabelParams</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">paths</span><span class="p">,</span> <span class="n">links</span><span class="p">,</span> <span class="n">types</span><span class="p">,</span> <span class="n">shapes</span><span class="p">,</span>
+                       <span class="n">units</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; sets label parameters for specific dynamic components</span>
 
 <span class="sd">        :param labels: label dictionaries</span>
@@ -351,6 +356,8 @@
 <span class="sd">        :type types: :obj:`dict` &lt;:obj:`str` , :obj:`str`&gt;</span>
 <span class="sd">        :param shapes: data shape dictionaries</span>
 <span class="sd">        :type shapes: :obj:`dict` &lt;:obj:`str` , :obj:`list` &lt;:obj:`int`&gt; &gt;</span>
+<span class="sd">        :param units: data units dictionaries</span>
+<span class="sd">        :type units: :obj:`dict` &lt;:obj:`str` , :obj:`str`&gt;</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__nexuslabels</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__nexuslabels</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
@@ -366,7 +373,10 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">__nexustypes</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__nexusshapes</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">shapes</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__nexusshapes</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__nexusshapes</span> <span class="o">=</span> <span class="p">{}</span></div>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__nexusshapes</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__nexusunits</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">units</span><span class="p">)</span> <span class="k">if</span> <span class="n">units</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__nexusunits</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__nexusunits</span> <span class="o">=</span> <span class="p">{}</span></div>
 
 
 <div class="viewcode-block" id="DynamicComponent.setDefaultLinkPath">
@@ -446,8 +456,11 @@
                 <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span>
                     <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span>
                     <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">],</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="n">dstype</span><span class="o">=</span><span class="s1">&#39;CLIENT&#39;</span><span class="p">)</span>
-            <span class="k">if</span> <span class="s2">&quot;unit&quot;</span> <span class="ow">in</span> <span class="n">dd</span><span class="p">:</span>
-                <span class="n">xmlfield</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;units&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">dd</span><span class="p">[</span><span class="s2">&quot;unit&quot;</span><span class="p">])</span>
+            <span class="n">units</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__getProp</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__nexusunits</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__nexuslabels</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span>
+                <span class="n">dd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;unit&quot;</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">units</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">xmlfield</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;units&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">units</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">ky</span><span class="p">,</span> <span class="n">vl</span> <span class="ow">in</span> <span class="n">dd</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="k">if</span> <span class="n">ky</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">special</span><span class="p">:</span>
                     <span class="n">xmlfield</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="n">ky</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">vl</span><span class="p">)</span>
@@ -515,12 +528,17 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">__nexusshapes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__nexuslabels</span><span class="p">,</span> <span class="n">ds</span><span class="p">,</span> <span class="n">shape</span><span class="p">)</span>
 
                 <span class="k">if</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">avds</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span>
+                    <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span>
                         <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">ds</span><span class="p">,</span>
                         <span class="n">dsnode</span><span class="o">=</span><span class="n">dss</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">shape</span><span class="o">=</span><span class="n">shape</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">ds</span><span class="p">,</span>
-                                       <span class="n">ds</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">)</span>
+                    <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span>
+                        <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">ds</span><span class="p">,</span>
+                        <span class="n">ds</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">)</span>
+                <span class="n">units</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__getProp</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__nexusunits</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__nexuslabels</span><span class="p">,</span> <span class="n">ds</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">units</span><span class="p">:</span>
+                    <span class="n">xmlfield</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;units&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">units</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">link</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">__createLink</span><span class="p">(</span><span class="n">nxdata</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">field</span><span class="p">)</span>
 
