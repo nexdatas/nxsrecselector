@@ -882,7 +882,9 @@ class ProfileManager(object):
                 props[pname].update(pvalues)
         props["normalization"] = normalization
         props["output"] = output
-        props["plot_type"] = plot_type
+        if plot_type or "plot_type" in props:
+            # profiles without plot types are not changed
+            props["plot_type"] = plot_type
 
         changed = False
         jdsg = json.dumps(dsg)
