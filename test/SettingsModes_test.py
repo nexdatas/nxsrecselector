@@ -107,6 +107,8 @@ class SettingsModesTest(Settings_test.SettingsTest):
                 props["DefaultPreselectedComponents"]
         if "ValueRefVDS" in props:
             rs.valueRefVDS = props["ValueRefVDS"]
+        if "SyncPoolDataSources" in props:
+            rs.syncPoolDataSources = props["SyncPoolDataSources"]
         return rs
 
     def source(self, attr, device=None, host=None):
@@ -483,6 +485,153 @@ class SettingsModesTest(Settings_test.SettingsTest):
                 wc._WriterConfiguration__valueRefVDS("image"), not value)
 
     @classmethod
+    def poolChannel(cls, name, ctrl, interfaces, ctype):
+        """ provides a pool channel description
+
+        :param name: channel alias
+        :param ctrl: controller name
+        :param interfaces: channel interfaces
+        :param ctype: channel type
+        :returns: JSON channel description
+        """
+        return json.dumps({
+            "name": name, "type": ctype, "interfaces": interfaces,
+            "full_name": "tango://haso:10000/expchan/%s/1" % ctrl,
+            "source": "haso:10000/expchan/%s/1/value" % ctrl,
+            "controller": ctrl})
+
+    def setPoolElements(self, names):
+        """ sets elements of the test pool
+
+        :param names: element names, i.e. ct01, ct02, mca01 and mot01
+        """
+        channels = {
+            "ct01": self.poolChannel(
+                "ct01", "ctctrl01", ["CTExpChannel"], "CTExpChannel"),
+            "ct02": self.poolChannel(
+                "ct02", "ctctrl02", ["CTExpChannel"], "CTExpChannel"),
+            "mca01": self.poolChannel(
+                "mca01", "mcactrl01", ["OneDExpChannel"],
+                "OneDExpChannel"),
+        }
+        chs = [channels[nm] for nm in ["ct01", "ct02", "mca01"]
+               if nm in names]
+        self._pool.dp.AcqChannelList = chs
+        self._pool.dp.ExpChannelList = chs
+        self._pool.dp.MotorList = [json.dumps({
+            "name": "mot01", "type": "Motor",
+            "full_name": "tango://haso:10000/motor/motctrl01/1"})] \
+            if "mot01" in names else []
+
+    # SyncPoolDataSources property, #192
+    def test_syncPoolDataSources(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+
+        def selection(rs, store=True):
+            stored = json.loads(json.loads(
+                self._cf.dp.GetCommandVariable("SELDICT"))["nxsmntgrp"])
+            values = dict((var, json.loads(self.value(rs, var)))
+                          for var in [
+                              "DataSourceSelection",
+                              "DataSourcePreselection",
+                              "OrderedChannels", "Timer",
+                              "UnplottedComponents", "ChannelProperties"])
+            for var, value in values.items():
+                # the profile is stored
+                if store:
+                    self.assertEqual(json.loads(stored[var]), value, var)
+            return values
+
+        for sync in [True, False]:
+            self._cf.dp.SetCommandVariable(["SELDICT", json.dumps({})])
+            # a datasource of the configuration server
+            self._cf.dp.SetCommandVariable(["DSDICT", json.dumps({
+                "cfgds": self.tangoDataSource("cfgds", "ScalarDouble")})])
+            self.setPoolElements(["ct01", "ct02", "mca01", "mot01"])
+            rs = self.openSettings(
+                SyncPoolDataSources=sync, CheckDescription=False)
+            self.assertEqual(bool(rs.syncPoolDataSources), sync)
+            conf = json.loads(rs.profileConfiguration)
+            conf["DataSourceSelection"] = json.dumps(
+                {"ct01": True, "ct02": False, "mca01": True,
+                 "cfgds": True})
+            conf["DataSourcePreselection"] = json.dumps({"mot01": True})
+            conf["OrderedChannels"] = json.dumps(["ct01", "mca01", "ct02"])
+            conf["Timer"] = json.dumps(["ct01"])
+            conf["UnplottedComponents"] = json.dumps(["mca01"])
+            conf["ChannelProperties"] = json.dumps({
+                "label": {"mca01": "mca", "cfgds": "cfg"},
+                "nexus_path": {"ct01": "/entry/ct01"},
+                "__triggergatedict__": {"ct01": "x"}})
+            rs.profileConfiguration = json.dumps(conf)
+
+            # pool elements of the profile are recorded
+            rs.fetchProfile()
+            values = selection(rs)
+            props = values["ChannelProperties"]
+            if sync:
+                self.assertEqual(props["__poolelements__"],
+                                 ["ct01", "ct02", "mca01", "mot01"])
+            else:
+                self.assertTrue("__poolelements__" not in props)
+            self.assertEqual(values["Timer"], ["ct01"])
+
+            # elements removed from the pool
+            self.setPoolElements(["ct02", "mot01"])
+            rs.fetchProfile()
+            values = selection(rs, sync)
+            props = values["ChannelProperties"]
+            if not sync:
+                # the selection and ordered channels follow the pool
+                # channels without SyncPoolDataSources, other settings not
+                self.assertEqual(values["DataSourceSelection"],
+                                 {"ct02": False, "cfgds": True})
+                self.assertEqual(values["OrderedChannels"], ["ct02"])
+                self.assertEqual(values["Timer"], ["ct01"])
+                self.assertEqual(values["UnplottedComponents"], ["mca01"])
+                self.assertEqual(props["label"],
+                                 {"mca01": "mca", "cfgds": "cfg"})
+                self.assertEqual(props["nexus_path"], {"ct01": "/entry/ct01"})
+                continue
+            # other datasources are kept
+            self.assertEqual(values["DataSourceSelection"],
+                             {"ct02": False, "cfgds": True})
+            self.assertEqual(values["DataSourcePreselection"],
+                             {"mot01": True})
+            self.assertEqual(values["OrderedChannels"], ["ct02"])
+            self.assertEqual(values["UnplottedComponents"], [])
+            # the first available timer
+            self.assertEqual(values["Timer"], ["ct02"])
+            self.assertEqual(props["label"], {"cfgds": "cfg"})
+            self.assertEqual(props["nexus_path"], {})
+            # special channel properties are not changed
+            self.assertEqual(props["__triggergatedict__"], {"ct01": "x"})
+            self.assertEqual(props["__poolelements__"], ["ct02", "mot01"])
+
+            # without available timers
+            self.setPoolElements(["mca01", "mot01"])
+            rs.fetchProfile()
+            values = selection(rs)
+            self.assertEqual(values["Timer"], [])
+            # available pool channels are listed as not selected
+            self.assertEqual(values["DataSourceSelection"],
+                             {"cfgds": True, "mca01": False})
+            self.assertEqual(
+                values["ChannelProperties"]["__poolelements__"],
+                ["mca01", "mot01"])
+
+            # settings of elements back in the pool are not restored
+            self.setPoolElements(["ct01", "ct02", "mca01", "mot01"])
+            rs.fetchProfile()
+            values = selection(rs)
+            self.assertFalse(any(values["DataSourceSelection"].get(nm)
+                                 for nm in ["ct01", "ct02", "mca01"]))
+            self.assertEqual(values["Timer"], [])
+            self.assertEqual(values["ChannelProperties"]["label"],
+                             {"cfgds": "cfg"})
+
+    @classmethod
     def openConfigModule(cls):
         """ opens the configuration server module with the default database
 
@@ -599,6 +748,186 @@ class SettingsModesTest(Settings_test.SettingsTest):
             if mgname in xmlc.availableSelections():
                 xmlc.deleteSelection(mgname)
             xmlc.close()
+
+
+class FakePool(object):
+    """ pool stand-in with element lists """
+
+    def __init__(self, names=None, broken=False):
+        self.broken = broken
+        self.ExpChannelList = [
+            json.dumps({"name": nm, "interfaces": ["CTExpChannel"],
+                        "source": "haso:10000/expchan/ctctrl0%s/1/value" % i,
+                        "full_name": "expchan/ctctrl0%s/1" % i})
+            for i, nm in enumerate(names or [])]
+        self.AcqChannelList = list(self.ExpChannelList)
+        self.MotorList = []
+
+    def get_attribute_list(self):
+        if self.broken:
+            raise Exception("Pool is not exported")
+        return ["AcqChannelList", "ExpChannelList", "MotorList"]
+
+    def name(self):
+        return "pool/test/1"
+
+
+class FakeProfileSelector(dict):
+    """ selector stand-in for ProfileManager """
+
+    class Backend(object):
+        supportsMntGrps = True
+
+    def __init__(self, pools, available=True, error=None):
+        dict.__init__(self)
+        self.pools = pools
+        self.available = available
+        self.error = error
+        self.backend = self.Backend()
+        self["MntGrp"] = "mg1"
+        self["DataSourceSelection"] = json.dumps(
+            {"ct01": True, "ct02": True})
+        self["DataSourcePreselection"] = "{}"
+        self["OrderedChannels"] = json.dumps(["ct01", "ct02"])
+        self["UnplottedComponents"] = "[]"
+        self["Timer"] = json.dumps(["ct01"])
+        self["PreselectingDataSources"] = "[]"
+        self["ChannelProperties"] = json.dumps(
+            {"label": {"ct01": "c1"},
+             "__poolelements__": ["ct01", "ct02"]})
+
+    def getPools(self):
+        if self.error:
+            raise Exception(self.error)
+        return self.pools
+
+    def allPoolsAvailable(self):
+        if self.error:
+            raise Exception(self.error)
+        return self.available
+
+
+class PoolSyncTest(unittest.TestCase):
+    """ SyncPoolDataSources without servers, #192 """
+
+    def test_unreadable_pools(self):
+        from nxsrecconfig.ProfileManager import ProfileManager
+        for pools in [[FakePool(["ct02"]), FakePool(broken=True)], []]:
+            selector = FakeProfileSelector(pools)
+            before = dict(selector)
+            pm = ProfileManager(selector)
+            pm.syncPoolDataSources = True
+            with self.assertLogs("nxsrecconfig", "WARNING") as cm:
+                self.assertFalse(pm.syncPoolElements())
+            # nothing is removed if a pool cannot be read or no pools
+            self.assertEqual(dict(selector), before)
+            self.assertTrue(any("pools cannot be read" in msg
+                                for msg in cm.output))
+
+        # readable pools
+        selector = FakeProfileSelector([FakePool(["ct02"]), FakePool()])
+        pm = ProfileManager(selector)
+        self.assertFalse(pm.syncPoolElements())
+        pm.syncPoolDataSources = True
+        with self.assertLogs("nxsrecconfig", "WARNING") as cm:
+            self.assertTrue(pm.syncPoolElements())
+        self.assertTrue(any("ct01 removed from pools is removed from the "
+                            "profile 'mg1'" in msg for msg in cm.output))
+        self.assertTrue(any("timer ct01 is replaced by ct02" in msg
+                            for msg in cm.output))
+        self.assertEqual(json.loads(selector["DataSourceSelection"]),
+                         {"ct02": True})
+        self.assertEqual(json.loads(selector["Timer"]), ["ct02"])
+        self.assertEqual(json.loads(selector["ChannelProperties"]),
+                         {"label": {}, "__poolelements__": ["ct02"]})
+        # nothing more to change
+        self.assertFalse(pm.syncPoolElements())
+
+    def test_missing_pools(self):
+        from nxsrecconfig.ProfileManager import ProfileManager
+        for kwargs, msg in [
+                ({"available": False}, "not all pools are available"),
+                ({"error": "Door '' cannot be found"},
+                 "pools cannot be found: Door '' cannot be found")]:
+            # ct01 is in a pool which is not available
+            selector = FakeProfileSelector([FakePool(["ct02"])], **kwargs)
+            before = dict(selector)
+            pm = ProfileManager(selector)
+            pm.syncPoolDataSources = True
+            with self.assertLogs("nxsrecconfig", "WARNING") as cm:
+                self.assertFalse(pm.syncPoolElements())
+            self.assertEqual(dict(selector), before)
+            self.assertTrue(any(msg in out for out in cm.output), cm.output)
+
+    def test_malformed_variables(self):
+        from nxsrecconfig.ProfileManager import ProfileManager
+        selector = FakeProfileSelector([FakePool(["ct01", "ct02"])])
+        selector["UnplottedComponents"] = "not a json"
+        pm = ProfileManager(selector)
+        pm.syncPoolDataSources = True
+        # malformed variables are replaced by defaults
+        self.assertTrue(pm.syncPoolElements())
+        self.assertEqual(json.loads(selector["UnplottedComponents"]), [])
+        self.assertFalse(pm.syncPoolElements())
+
+    def test_switch_profile_resync(self):
+        from nxsrecconfig.ProfileManager import ProfileManager
+        # ct01 is removed from the pool but still in the mntgrp
+        selector = FakeProfileSelector([FakePool(["ct02"])])
+        stored = []
+        selector.storeSelection = lambda: stored.append(True)
+        pm = ProfileManager(selector)
+        pm.syncPoolDataSources = True
+        fetched = []
+
+        def fetch(sync=False, syncPool=True):
+            fetched.append((sync, syncPool))
+
+        def importMntGrp(jconf):
+            # the import adds ct01 back
+            dsg = json.loads(selector["DataSourceSelection"])
+            dsg["ct01"] = True
+            selector["DataSourceSelection"] = json.dumps(dsg)
+            return True
+
+        pm.fetchProfile = fetch
+        pm.mntGrpConfiguration = lambda: "{}"
+        pm._ProfileManager__updateConfigServer = lambda: None
+        pm._ProfileManager__setFromMntGrpConf = importMntGrp
+        with self.assertLogs("nxsrecconfig", "WARNING"):
+            pm.switchProfile(toActive=False)
+        # the profile is synchronized after the import
+        self.assertEqual(fetched, [(True, False)])
+        self.assertEqual(json.loads(selector["DataSourceSelection"]),
+                         {"ct02": True})
+        self.assertEqual(json.loads(selector["Timer"]), ["ct02"])
+        self.assertEqual(stored, [True])
+
+    def test_macroserver_pools_available(self):
+        from nxsrecconfig.MacroServerPools import MacroServerPools
+        msp = MacroServerPools.__new__(MacroServerPools)
+        calls = []
+        # pool2 is not available at the first update and pool3 never
+        states = [(["p1", "p2"], ["p1"]), (["p1", "p2"], ["p1", "p2"]),
+                  (["p1", "p3"], ["p1"]), (["p1", "p3"], ["p1"])]
+
+        def update(door):
+            names, pools = states[len(calls)]
+            calls.append(door)
+            msp._MacroServerPools__poolNames = names
+            msp._MacroServerPools__pools = pools
+
+        msp.updateMacroServer = update
+        msp._MacroServerPools__pools = []
+        msp._MacroServerPools__poolNames = []
+        self.assertTrue(msp.allPoolsAvailable("d1"))
+        self.assertEqual(len(calls), 2)
+        # cached pools
+        self.assertTrue(msp.allPoolsAvailable("d1"))
+        self.assertEqual(len(calls), 2)
+        msp._MacroServerPools__pools = []
+        self.assertFalse(msp.allPoolsAvailable("d1"))
+        self.assertEqual(len(calls), 4)
 
 
 if __name__ == '__main__':

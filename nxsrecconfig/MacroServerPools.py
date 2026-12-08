@@ -21,6 +21,7 @@
 """ sardana scan backend, i.e. macroserver and pools """
 
 import json
+import logging
 
 try:
     import tango
@@ -31,6 +32,9 @@ except Exception:
 from .Utils import (
     Utils, TangoUtils, MSUtils, PoolUtils, OldTangoError, PYTG_BUG_213)
 from .ScanBackend import ScanBackend
+
+#: (:class:`logging.Logger`) logger
+logger = logging.getLogger("nxsrecconfig")
 
 
 class MacroServerPools(ScanBackend):
@@ -58,6 +62,9 @@ class MacroServerPools(ScanBackend):
         self.__macroserver = ""
         #: (:obj:`list` <:obj:`tango.DeviceProxy`>) pool instances
         self.__pools = []
+        #: (:obj:`list` <:obj:`str`>) names of pools of the macro server
+        #:    which are not blacklisted
+        self.__poolNames = []
 
     def defaultDoor(self, db):
         """ provides the default door
@@ -98,6 +105,7 @@ class MacroServerPools(ScanBackend):
         """
         self.__macroserver = ""
         self.__pools = []
+        self.__poolNames = []
         host = None
         port = None
         if not door:
@@ -118,6 +126,7 @@ class MacroServerPools(ScanBackend):
                      if (host and ":" not in pn)
                      else pn
                      for pn in poolNames]
+        self.__poolNames = poolNames
         self.__pools = TangoUtils.getProxies(poolNames)
         self.__macroserver = macroserver
         return self.__macroserver
@@ -145,6 +154,26 @@ class MacroServerPools(ScanBackend):
         if not self.__pools:
             self.updateMacroServer(door)
         return self.__pools
+
+    def allPoolsAvailable(self, door):
+        """ checks if all pools of the macro server which are not
+        blacklisted can be read, i.e. the pools are updated if a pool
+        has not been available
+
+        :param door: door device name
+        :type door: :obj:`str`
+        :returns: True if all pools are available
+        :rtype: :obj:`bool`
+        """
+        pools = self.getPools(door)
+        if pools and len(pools) == len(self.__poolNames):
+            return True
+        logger.debug(
+            "%s of %s pools available, updating the pools of %s"
+            % (len(pools or []), len(self.__poolNames), door))
+        self.updateMacroServer(door)
+        return bool(self.__pools) and \
+            len(self.__pools) == len(self.__poolNames)
 
     def nonExistingChannels(self, door, channels):
         """ provides the channels which are not found in the pools

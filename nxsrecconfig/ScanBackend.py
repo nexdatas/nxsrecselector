@@ -152,6 +152,16 @@ class ScanBackend(object):
         """
         raise NotImplementedError()
 
+    def allPoolsAvailable(self, door):
+        """ checks if all channel sources of the target can be read
+
+        :param door: target name, e.g. door device name
+        :type door: :obj:`str`
+        :returns: True if all channel sources are available
+        :rtype: :obj:`bool`
+        """
+        return bool(self.getPools(door))
+
     def isDoorRunning(self, ms):
         """ checks if a scan is running
 

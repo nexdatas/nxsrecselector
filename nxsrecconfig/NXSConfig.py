@@ -116,6 +116,7 @@ class NXSRecSelector(tango.LatestDeviceImpl):
         if self.TangoHostTimeout is not None:
             self.__stg.tangoHostTimeout = float(self.TangoHostTimeout)
         self.__stg.valueRefVDS = bool(self.ValueRefVDS)
+        self.__stg.syncPoolDataSources = bool(self.SyncPoolDataSources)
         try:
             self.__stg.stepAttributes = self.StepAttributes or "target"
         except ValueError as e:
@@ -212,6 +213,15 @@ class NXSRecSelector(tango.LatestDeviceImpl):
         """
         self.debug_stream("In read_StepAttributes()")
         attr.set_value(self.__stg.stepAttributes)
+
+    def read_SyncPoolDataSources(self, attr):
+        """ Read SyncPoolDataSources attribute
+
+        :param attr: read attribute
+        :type attr: :class:`tango.Attribute`
+        """
+        self.debug_stream("In read_SyncPoolDataSources()")
+        attr.set_value(bool(self.__stg.syncPoolDataSources))
 
     def read_ValueRefVDS(self, attr):
         """ Read ValueRefVDS attribute
@@ -2112,6 +2122,16 @@ class NXSRecSelectorClass(tango.DeviceClass):
         [tango.DevBoolean,
          "apply checks for preselected components",
          [True]],
+        'SyncPoolDataSources':
+        [tango.DevBoolean,
+         "remove datasources of the current profile which are removed "
+         "from pools, i.e. from the selection, preselection, channel "
+         "properties, ordered channels, unplotted components, "
+         "preselecting datasources and timers, with the first "
+         "available timer if the timer is removed; nothing is removed "
+         "while a pool is not available, datasources of blacklisted "
+         "pools are removed",
+         [False]],
         'ValueRefVDS':
         [tango.DevBoolean,
          "store value references of channels to HDF5 datasets, i.e. "
@@ -2423,6 +2443,15 @@ class NXSRecSelectorClass(tango.DeviceClass):
                  'label': "StepAttributes",
                  'description': "mode of attributes of STEP fields "
                  "in h5maps of BLISS scans, i.e. target, dataset or none",
+            }],
+        'SyncPoolDataSources':
+            [[tango.DevBoolean,
+              tango.SCALAR,
+              tango.READ],
+             {
+                 'label': "SyncPoolDataSources",
+                 'description': "remove datasources of the current "
+                 "profile which are removed from pools",
             }],
         'ValueRefVDS':
             [[tango.DevBoolean,

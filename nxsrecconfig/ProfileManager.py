@@ -20,6 +20,7 @@
 """  ProfileManager """
 
 import json
+import logging
 
 from .Utils import TangoUtils, PoolUtils, Utils, DEFAULT_UNITS
 from .Describer import Describer
@@ -40,6 +41,25 @@ PLOT_TYPES = [1, 2]
 DEFAULT_RECORD_KEYS = ['serialno', 'end_time', 'start_time',
                        'point_nb', 'timestamps', 'scan_title',
                        'filename', 'end_reason']
+
+#: (:obj:`list` <:obj:`str`>) pool attributes with element lists
+POOL_ELEMENT_LISTS = ["AcqChannelList", "ExpChannelList", "MotorList",
+                      "IORegisterList", "TriggerGateList"]
+
+#: (:obj:`str`) channel property with pool elements of the profile,
+#:    see :meth:`ProfileManager.syncPoolDataSources`
+POOL_ELEMENTS_KEY = "__poolelements__"
+
+#: (:obj:`list` <:obj:`str`>) profile variables with lists of datasources
+DATASOURCE_LISTS = ["OrderedChannels", "UnplottedComponents", "Timer",
+                    "PreselectingDataSources"]
+
+#: (:obj:`list` <:obj:`str`>) profile variables with dictionaries of
+#:    datasources
+DATASOURCE_DICTS = ["DataSourceSelection", "DataSourcePreselection"]
+
+#: (:class:`logging.Logger`) logger
+logger = logging.getLogger("nxsrecconfig")
 
 
 class ProfileManager(object):
@@ -116,6 +136,10 @@ class ProfileManager(object):
 
         #: (:obj:`bool`) apply checks for preselected components
         self.checkdescription = checkdescription
+
+        #: (:obj:`bool`) remove datasources of the profile which are
+        #:    removed from pools
+        self.syncPoolDataSources = False
 
     @property
     def __backend(self):
@@ -357,6 +381,7 @@ class ProfileManager(object):
         """
         if not self.__backend.supportsMntGrps:
             return self.__updateProfileWithoutMntGrp(resetDoor)
+        self.syncPoolElements()
         mcp = self.__selector.configCommand("mandatoryComponents") or []
         components = list(
             set(self.components()) | set(self.preselectedComponents()) |
@@ -413,10 +438,13 @@ class ProfileManager(object):
             amntgrp = self.__backend.getEnv('ActiveMntGrp', ms)
             if not toActive or amntgrp:
                 self.__selector["MntGrp"] = amntgrp
-        self.fetchProfile(sync=True)
+        # datasources removed from pools are removed after the import
+        # because the measurement group may still contain them
+        self.fetchProfile(sync=True, syncPool=False)
         jconf = self.mntGrpConfiguration()
         self.__updateConfigServer()
-        if self.__setFromMntGrpConf(jconf):
+        changed = self.__setFromMntGrpConf(jconf)
+        if self.syncPoolElements() or changed:
             self.__selector.storeSelection()
 
     def __updateProfileWithoutMntGrp(self, resetDoor=False):
@@ -672,11 +700,14 @@ class ProfileManager(object):
             changed = True
         return changed
 
-    def fetchProfile(self, sync=False):
+    def fetchProfile(self, sync=False, syncPool=True):
         """ fetches the profile configuration
 
         :param sync: sync snapshot or motor positions
         :type sync: :obj:`bool`
+        :param syncPool: remove datasources removed from pools,
+                         see :meth:`syncPoolElements`
+        :type syncPool: :obj:`bool`
         """
         self.__updateConfigServer()
         if self.__selector.fetchSelection() is False:
@@ -705,6 +736,143 @@ class ProfileManager(object):
                     self.__selector.preselect()
                 # preselect() stores the profile only if it changes it
                 self.__selector.storeSelection()
+        if syncPool and self.syncPoolElements():
+            self.__selector.storeSelection()
+
+    def __poolElementNames(self):
+        """ provides names of elements of all pools
+
+        :returns: element names or None if a pool cannot be read
+        :rtype: :obj:`set` <:obj:`str`>
+        """
+        try:
+            if not self.__selector.allPoolsAvailable():
+                logger.warning(
+                    "SyncPoolDataSources: not all pools are available")
+                return None
+            self.__updatePools()
+        except Exception as e:
+            logger.warning(
+                "SyncPoolDataSources: pools cannot be found: %s" % str(e))
+            return None
+        if not self.__pools:
+            return None
+        names = set()
+        for pool in self.__pools:
+            try:
+                if hasattr(pool, "get_attribute_list"):
+                    attrs = set(pool.get_attribute_list())
+                else:
+                    attrs = set(la for la in POOL_ELEMENT_LISTS
+                                if hasattr(pool, la))
+                for listattr in POOL_ELEMENT_LISTS:
+                    if listattr not in attrs:
+                        continue
+                    for elm in getattr(pool, listattr) or []:
+                        if not elm:
+                            continue
+                        name = json.loads(elm).get("name")
+                        if name:
+                            names.add(Utils.tostr(name))
+            except Exception as e:
+                logger.warning(
+                    "SyncPoolDataSources: elements of %s cannot be read: %s"
+                    % (getattr(pool, "name", lambda: pool)(), str(e)))
+                return None
+        return names
+
+    def syncPoolElements(self):
+        """ removes datasources of the profile which have been removed from
+        pools, if :attr:`syncPoolDataSources` is set
+
+        Only datasources which were pool elements at the previous
+        synchronization are removed, i.e. the pool elements of the profile
+        are recorded in the ``__poolelements__`` channel property.
+        If the master timer is removed, the first remaining timer or
+        the first available timer becomes the master timer.
+        Nothing is removed if a pool cannot be read.
+
+        :returns: True if the profile has been changed
+        :rtype: :obj:`bool`
+        """
+        if not self.syncPoolDataSources or \
+           not self.__backend.supportsMntGrps:
+            return False
+        names = self.__poolElementNames()
+        if names is None:
+            logger.warning(
+                "SyncPoolDataSources: pools cannot be read, "
+                "the profile is not synchronized")
+            return False
+        sel = self.__selector
+        values = {}
+        original = {}
+        for var in DATASOURCE_LISTS + DATASOURCE_DICTS + \
+                ["ChannelProperties"]:
+            try:
+                values[var] = json.loads(sel[var] or "null")
+            except Exception:
+                values[var] = None
+            original[var] = json.dumps(values[var], sort_keys=True)
+        for var in DATASOURCE_LISTS:
+            if not isinstance(values[var], list):
+                values[var] = []
+        for var in DATASOURCE_DICTS + ["ChannelProperties"]:
+            if not isinstance(values[var], dict):
+                values[var] = {}
+        props = values["ChannelProperties"]
+        chprops = dict(
+            (pname, pvalue) for pname, pvalue in props.items()
+            if not str(pname).startswith("__") and isinstance(pvalue, dict))
+
+        known = set(props.get(POOL_ELEMENTS_KEY) or [])
+        stale = known - names
+        if stale:
+            for var in DATASOURCE_DICTS:
+                for name in stale:
+                    values[var].pop(name, None)
+            timers = values["Timer"]
+            for var in DATASOURCE_LISTS:
+                values[var] = [ds for ds in values[var] if ds not in stale]
+            for pvalue in chprops.values():
+                for name in stale:
+                    pvalue.pop(name, None)
+            if timers and not values["Timer"]:
+                avtimers = PoolUtils.getTimers(
+                    self.__pools, self.timerFilters)
+                if avtimers:
+                    values["Timer"] = [avtimers[0]]
+                    logger.warning(
+                        "SyncPoolDataSources: the timer %s is replaced "
+                        "by %s" % (timers[0], avtimers[0]))
+                else:
+                    logger.warning(
+                        "SyncPoolDataSources: the timer %s is removed, "
+                        "no other timer is available" % timers[0])
+            logger.warning(
+                "SyncPoolDataSources: %s removed from pools %s removed "
+                "from the profile '%s'"
+                % (", ".join(sorted(stale)),
+                   "is" if len(stale) == 1 else "are", sel["MntGrp"]))
+
+        # pool elements of the profile for the next synchronization
+        referenced = set()
+        for var in DATASOURCE_LISTS + DATASOURCE_DICTS:
+            referenced.update(Utils.tostr(ds) for ds in values[var])
+        for pvalue in chprops.values():
+            referenced.update(Utils.tostr(ds) for ds in pvalue.keys())
+        record = sorted(referenced & names)
+        if record:
+            props[POOL_ELEMENTS_KEY] = record
+        else:
+            props.pop(POOL_ELEMENTS_KEY, None)
+
+        changed = False
+        for var, value in values.items():
+            if json.dumps(value, sort_keys=True) != original[var]:
+                sel[var] = json.dumps(value)
+                changed = True
+        return changed
 
     def __createMntGrpConf(self, datasources,
                            componentdatasources, description):
