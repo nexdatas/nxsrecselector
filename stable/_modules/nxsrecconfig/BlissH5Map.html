@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.BlissH5Map &#8212; nxsrecconfig 4.19.0 documentation</title>
+    <title>nxsrecconfig.BlissH5Map &#8212; nxsrecconfig 4.20.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
+    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.20</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
@@ -227,6 +228,12 @@
 <span class="c1">#:   added to h5maps, i.e. the NeXus type of the profile, BLISS sets</span>
 <span class="c1">#:   the dtype of the data</span>
 <span class="n">SKIP_ATTRIBUTES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`str`) group of logs of the NeXus profile in NXentry groups</span>
+<span class="n">LOGS_GROUP</span> <span class="o">=</span> <span class="s2">&quot;nexus_logs&quot;</span>
+
+<span class="c1">#: (:obj:`str`) group of the configuration logs in :data:`LOGS_GROUP`</span>
+<span class="n">LOGS_CONFIGURATION</span> <span class="o">=</span> <span class="s2">&quot;configuration&quot;</span>
 
 
 <div class="viewcode-block" id="fieldAttributes">
@@ -747,6 +754,22 @@
 <span class="sd">        :rtype: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">item</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DictItems.string">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissH5Map.DictItems.string">[docs]</a>
+    <span class="k">def</span> <span class="nf">string</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">attributes</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; creates a dataset of a string</span>
+
+<span class="sd">        :param value: string value</span>
+<span class="sd">        :type value: :obj:`str`</span>
+<span class="sd">        :param attributes: dataset attributes</span>
+<span class="sd">        :type attributes: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :returns: h5map dataset</span>
+<span class="sd">        :rtype: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;dataset&quot;</span><span class="p">,</span> <span class="s2">&quot;attributes&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">attributes</span><span class="p">),</span>
+                <span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)}</span></div>
 </div>
 
 
@@ -846,6 +869,24 @@
         <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;inline&quot;</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">module</span><span class="o">.</span><span class="n">Inline</span><span class="p">(</span><span class="o">**</span><span class="n">item</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">module</span><span class="o">.</span><span class="n">InlineBase64</span><span class="p">(</span><span class="o">**</span><span class="n">item</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ModelItems.string">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissH5Map.ModelItems.string">[docs]</a>
+    <span class="k">def</span> <span class="nf">string</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">attributes</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; creates a dataset of a string</span>
+
+<span class="sd">        :param value: string value</span>
+<span class="sd">        :type value: :obj:`str`</span>
+<span class="sd">        :param attributes: dataset attributes</span>
+<span class="sd">        :type attributes: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :returns: h5map dataset</span>
+<span class="sd">        :rtype: :class:`blissdata.h5map.Dataset`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">module</span><span class="o">.</span><span class="n">Dataset</span><span class="p">(</span>
+            <span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">module</span><span class="o">.</span><span class="n">InlineRaw</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)),</span>
+            <span class="n">attributes</span><span class="o">=</span><span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">module</span><span class="o">.</span><span class="n">InlineRaw</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+                        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">attributes</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span></div>
 </div>
 
 
@@ -1169,6 +1210,60 @@
 
 
 
+<div class="viewcode-block" id="addLogs">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissH5Map.addLogs">[docs]</a>
+<span class="k">def</span> <span class="nf">addLogs</span><span class="p">(</span><span class="n">mapping</span><span class="p">,</span> <span class="n">logs</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">items</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot; adds configuration logs of a profile, e.g. its XML configuration,</span>
+<span class="sd">    to ``nexus_logs/configuration`` groups of NXentry groups of an h5map</span>
+
+<span class="sd">    Existing fields of BLISS are kept.</span>
+
+<span class="sd">    :param mapping: h5map of the scan file</span>
+<span class="sd">    :type mapping: :obj:`dict` or :class:`blissdata.h5map.Group`</span>
+<span class="sd">    :param logs: string values and attributes of fields by their names</span>
+<span class="sd">    :type logs: :obj:`dict` &lt;:obj:`str`,</span>
+<span class="sd">                (:obj:`str`, :obj:`dict` &lt;:obj:`str`, `any`&gt;)&gt;</span>
+<span class="sd">    :param log: logger</span>
+<span class="sd">    :type log: :class:`logging.Logger`</span>
+<span class="sd">    :param items: item factory, :class:`DictItems` if None</span>
+<span class="sd">    :type items: :class:`DictItems` or :class:`ModelItems`</span>
+<span class="sd">    :returns: number of added fields</span>
+<span class="sd">    :rtype: :obj:`int`</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">items</span> <span class="o">=</span> <span class="n">items</span> <span class="ow">or</span> <span class="n">DictItems</span><span class="p">()</span>
+    <span class="n">added</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">ename</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_get</span><span class="p">(</span><span class="n">mapping</span><span class="p">,</span> <span class="s2">&quot;children&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">itemType</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;group&quot;</span> <span class="ow">or</span> <span class="n">attributeValue</span><span class="p">(</span>
+                <span class="p">(</span><span class="n">_get</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="s2">&quot;attributes&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;NX_class&quot;</span><span class="p">))</span> \
+                <span class="o">!=</span> <span class="s2">&quot;NXentry&quot;</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">group</span> <span class="o">=</span> <span class="n">entry</span>
+        <span class="k">for</span> <span class="n">gname</span> <span class="ow">in</span> <span class="p">[</span><span class="n">LOGS_GROUP</span><span class="p">,</span> <span class="n">LOGS_CONFIGURATION</span><span class="p">]:</span>
+            <span class="n">children</span> <span class="o">=</span> <span class="n">_get</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="s2">&quot;children&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">children</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">group</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="k">break</span>
+            <span class="k">if</span> <span class="n">gname</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">children</span><span class="p">:</span>
+                <span class="n">children</span><span class="p">[</span><span class="n">gname</span><span class="p">]</span> <span class="o">=</span> <span class="n">items</span><span class="o">.</span><span class="n">group</span><span class="p">({</span><span class="s2">&quot;NX_class&quot;</span><span class="p">:</span> <span class="s2">&quot;NXcollection&quot;</span><span class="p">})</span>
+            <span class="k">elif</span> <span class="n">itemType</span><span class="p">(</span><span class="n">children</span><span class="p">[</span><span class="n">gname</span><span class="p">])</span> <span class="o">!=</span> <span class="s2">&quot;group&quot;</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">log</span><span class="p">:</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                        <span class="s2">&quot;nxsrecconfig: /</span><span class="si">%s</span><span class="s2">/</span><span class="si">%s</span><span class="s2"> is not a group, the logs of &quot;</span>
+                        <span class="s2">&quot;the NeXus profile are not written&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">ename</span><span class="p">,</span> <span class="n">gname</span><span class="p">))</span>
+                <span class="n">group</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="k">break</span>
+            <span class="n">group</span> <span class="o">=</span> <span class="n">children</span><span class="p">[</span><span class="n">gname</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">children</span> <span class="o">=</span> <span class="n">_get</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="s2">&quot;children&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">attributes</span><span class="p">)</span> <span class="ow">in</span> <span class="n">logs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">children</span><span class="p">:</span>
+                <span class="n">children</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">items</span><span class="o">.</span><span class="n">string</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">attributes</span> <span class="ow">or</span> <span class="p">{})</span>
+                <span class="n">added</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">added</span></div>
+
+
+
 <div class="viewcode-block" id="scanKey">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissH5Map.scanKey">[docs]</a>
 <span class="k">def</span> <span class="nf">scanKey</span><span class="p">(</span><span class="n">scan_info</span><span class="p">):</span>
@@ -1208,6 +1303,9 @@
         <span class="c1">#: (:obj:`dict` &lt;:obj:`tuple`, :obj:`str`&gt;) modes of attributes of</span>
         <span class="c1">#:    STEP fields by scans</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">modes</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="c1">#: (:obj:`dict` &lt;:obj:`tuple`, :obj:`dict`&gt;) configuration logs</span>
+        <span class="c1">#:    of the profile by scans</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logs</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="c1">#: (callable) the original h5map generator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">original</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="c1">#: (:obj:`module`) module of the h5map generator</span>
@@ -1262,10 +1360,29 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="NXSH5MapHook.setLogs">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissH5Map.NXSH5MapHook.setLogs">[docs]</a>
+    <span class="k">def</span> <span class="nf">setLogs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scan_info</span><span class="p">,</span> <span class="n">logs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; sets configuration logs of the profile of a scan,</span>
+<span class="sd">        e.g. its XML configuration, see :func:`addLogs`</span>
+
+<span class="sd">        :param scan_info: scan info</span>
+<span class="sd">        :type scan_info: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :param logs: string values and attributes of fields by their names</span>
+<span class="sd">        :type logs: :obj:`dict` &lt;:obj:`str`,</span>
+<span class="sd">                    (:obj:`str`, :obj:`dict` &lt;:obj:`str`, `any`&gt;)&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">scanKey</span><span class="p">(</span><span class="n">scan_info</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">logs</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">logs</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="NXSH5MapHook.clear">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissH5Map.NXSH5MapHook.clear">[docs]</a>
     <span class="k">def</span> <span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scan_info</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot; removes overlay and fields of a scan</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; removes overlay, fields and logs of a scan</span>
 
 <span class="sd">        :param scan_info: scan info</span>
 <span class="sd">        :type scan_info: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
@@ -1274,7 +1391,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">overlays</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">reported</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">modes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">modes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="NXSH5MapHook.apply">
@@ -1298,13 +1416,14 @@
         <span class="n">overlay</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">overlays</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="n">fields</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="n">mode</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">modes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">STEP_ATTRIBUTES</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">logs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">logs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="n">reported</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reported</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span>
         <span class="k">if</span> <span class="n">end</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">end</span> <span class="o">=</span> <span class="s2">&quot;end_reason&quot;</span> <span class="ow">in</span> <span class="n">scan_info</span>
         <span class="k">if</span> <span class="n">end</span><span class="p">:</span>
             <span class="c1"># the last h5map of the scan</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">clear</span><span class="p">(</span><span class="n">scan_info</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">overlay</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">fields</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">overlay</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">fields</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">logs</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">mappings</span>
         <span class="k">for</span> <span class="n">filename</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">mappings</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
             <span class="k">if</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">filename</span><span class="p">))</span> <span class="o">!=</span> <span class="n">key</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
@@ -1317,6 +1436,8 @@
             <span class="k">if</span> <span class="n">overlay</span><span class="p">:</span>
                 <span class="n">addProfileLinks</span><span class="p">(</span><span class="n">mapping</span><span class="p">,</span> <span class="n">overlay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">,</span> <span class="n">items</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span>
                                 <span class="n">reported</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">logs</span><span class="p">:</span>
+                <span class="n">addLogs</span><span class="p">(</span><span class="n">mapping</span><span class="p">,</span> <span class="n">logs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">mappings</span></div>
 
 

@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.NXSConfig &#8212; nxsrecconfig 4.19.0 documentation</title>
+    <title>nxsrecconfig.NXSConfig &#8212; nxsrecconfig 4.20.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
+    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.20</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
@@ -269,6 +270,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">poolBlacklist</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">PoolBlacklist</span> <span class="ow">or</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">TangoHostTimeout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">tangoHostTimeout</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">TangoHostTimeout</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">valueRefVDS</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ValueRefVDS</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">syncPoolDataSources</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">SyncPoolDataSources</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">stepAttributes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">StepAttributes</span> <span class="ow">or</span> <span class="s2">&quot;target&quot;</span>
         <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
@@ -389,6 +392,30 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">debug_stream</span><span class="p">(</span><span class="s2">&quot;In read_StepAttributes()&quot;</span><span class="p">)</span>
         <span class="n">attr</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">stepAttributes</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="NXSRecSelector.read_SyncPoolDataSources">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.NXSConfig.NXSRecSelector.read_SyncPoolDataSources">[docs]</a>
+    <span class="k">def</span> <span class="nf">read_SyncPoolDataSources</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">attr</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; Read SyncPoolDataSources attribute</span>
+
+<span class="sd">        :param attr: read attribute</span>
+<span class="sd">        :type attr: :class:`tango.Attribute`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">debug_stream</span><span class="p">(</span><span class="s2">&quot;In read_SyncPoolDataSources()&quot;</span><span class="p">)</span>
+        <span class="n">attr</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">syncPoolDataSources</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="NXSRecSelector.read_ValueRefVDS">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.NXSConfig.NXSRecSelector.read_ValueRefVDS">[docs]</a>
+    <span class="k">def</span> <span class="nf">read_ValueRefVDS</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">attr</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; Read ValueRefVDS attribute</span>
+
+<span class="sd">        :param attr: read attribute</span>
+<span class="sd">        :type attr: :class:`tango.Attribute`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">debug_stream</span><span class="p">(</span><span class="s2">&quot;In read_ValueRefVDS()&quot;</span><span class="p">)</span>
+        <span class="n">attr</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__stg</span><span class="o">.</span><span class="n">valueRefVDS</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="NXSRecSelector.read_Backend">
@@ -2695,6 +2722,24 @@
         <span class="p">[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevBoolean</span><span class="p">,</span>
          <span class="s2">&quot;apply checks for preselected components&quot;</span><span class="p">,</span>
          <span class="p">[</span><span class="kc">True</span><span class="p">]],</span>
+        <span class="s1">&#39;SyncPoolDataSources&#39;</span><span class="p">:</span>
+        <span class="p">[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevBoolean</span><span class="p">,</span>
+         <span class="s2">&quot;remove datasources of the current profile which are removed &quot;</span>
+         <span class="s2">&quot;from pools, i.e. from the selection, preselection, channel &quot;</span>
+         <span class="s2">&quot;properties, ordered channels, unplotted components, &quot;</span>
+         <span class="s2">&quot;preselecting datasources and timers, with the first &quot;</span>
+         <span class="s2">&quot;available timer if the timer is removed; nothing is removed &quot;</span>
+         <span class="s2">&quot;while a pool is not available, datasources of blacklisted &quot;</span>
+         <span class="s2">&quot;pools are removed&quot;</span><span class="p">,</span>
+         <span class="p">[</span><span class="kc">False</span><span class="p">]],</span>
+        <span class="s1">&#39;ValueRefVDS&#39;</span><span class="p">:</span>
+        <span class="p">[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevBoolean</span><span class="p">,</span>
+         <span class="s2">&quot;store value references of channels to HDF5 datasets, i.e. &quot;</span>
+         <span class="s2">&quot;h5file://&lt;file&gt;::&lt;dataset&gt; or h5file://&lt;file&gt;::&lt;dataset&gt;[&lt;index&gt;],&quot;</span>
+         <span class="s2">&quot; as virtual datasets of the referenced frames, otherwise as &quot;</span>
+         <span class="s2">&quot;reference strings, if the value_ref_vds channel property &quot;</span>
+         <span class="s2">&quot;is not set&quot;</span><span class="p">,</span>
+         <span class="p">[</span><span class="kc">True</span><span class="p">]],</span>
         <span class="s1">&#39;WritePoolMotorPositions&#39;</span><span class="p">:</span>
         <span class="p">[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevBoolean</span><span class="p">,</span>
          <span class="s2">&quot;add dynamic components for pool motor positions &quot;</span>
@@ -2998,6 +3043,24 @@
                  <span class="s1">&#39;label&#39;</span><span class="p">:</span> <span class="s2">&quot;StepAttributes&quot;</span><span class="p">,</span>
                  <span class="s1">&#39;description&#39;</span><span class="p">:</span> <span class="s2">&quot;mode of attributes of STEP fields &quot;</span>
                  <span class="s2">&quot;in h5maps of BLISS scans, i.e. target, dataset or none&quot;</span><span class="p">,</span>
+            <span class="p">}],</span>
+        <span class="s1">&#39;SyncPoolDataSources&#39;</span><span class="p">:</span>
+            <span class="p">[[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevBoolean</span><span class="p">,</span>
+              <span class="n">tango</span><span class="o">.</span><span class="n">SCALAR</span><span class="p">,</span>
+              <span class="n">tango</span><span class="o">.</span><span class="n">READ</span><span class="p">],</span>
+             <span class="p">{</span>
+                 <span class="s1">&#39;label&#39;</span><span class="p">:</span> <span class="s2">&quot;SyncPoolDataSources&quot;</span><span class="p">,</span>
+                 <span class="s1">&#39;description&#39;</span><span class="p">:</span> <span class="s2">&quot;remove datasources of the current &quot;</span>
+                 <span class="s2">&quot;profile which are removed from pools&quot;</span><span class="p">,</span>
+            <span class="p">}],</span>
+        <span class="s1">&#39;ValueRefVDS&#39;</span><span class="p">:</span>
+            <span class="p">[[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevBoolean</span><span class="p">,</span>
+              <span class="n">tango</span><span class="o">.</span><span class="n">SCALAR</span><span class="p">,</span>
+              <span class="n">tango</span><span class="o">.</span><span class="n">READ</span><span class="p">],</span>
+             <span class="p">{</span>
+                 <span class="s1">&#39;label&#39;</span><span class="p">:</span> <span class="s2">&quot;ValueRefVDS&quot;</span><span class="p">,</span>
+                 <span class="s1">&#39;description&#39;</span><span class="p">:</span> <span class="s2">&quot;store value references of channels &quot;</span>
+                 <span class="s2">&quot;to HDF5 datasets as virtual datasets by default&quot;</span><span class="p">,</span>
             <span class="p">}],</span>
         <span class="s1">&#39;Backend&#39;</span><span class="p">:</span>
             <span class="p">[[</span><span class="n">tango</span><span class="o">.</span><span class="n">DevString</span><span class="p">,</span>
