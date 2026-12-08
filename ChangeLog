@@ -1,4 +1,8 @@
 2026-12-08 Jan Kotanski <jankotan@gmail.com>
+	* renew the cached selected datasources of CacheConfiguration when the datasource or component selection or the configuration server revision changes, i.e. not only after CreateWriterConfiguration, e.g. after writing ProfileConfiguration, fetchProfile or switchProfile, so that newly selected datasources are written and deselected ones are not (#255)
+	* tagged as v4.20.1
+
+2026-12-08 Jan Kotanski <jankotan@gmail.com>
 	* add the ValueRefVDS property and attribute, i.e. value references of channels to HDF5 datasets are stored as virtual datasets of the referenced frames (default) or as reference strings, and the value_ref_vds channel property which overrides it for its channel (#144)
 	* store value references to frames of multi-frame HDF5 datasets, i.e. h5file://<file>::<dataset>[<index>], as virtual datasets which select the frames in their datasets, with a PYEVAL datasource in dynamic components converting the references to virtual map items, while references without index are stored as before (#144)
 	* keep pool motors covered by preselected components in the datasource preselection when WritePoolMotorPositions is set, i.e. compare names of pool motors (#76)
