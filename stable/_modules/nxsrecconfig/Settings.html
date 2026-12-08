@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.Settings &#8212; nxsrecconfig 4.20.0 documentation</title>
+    <title>nxsrecconfig.Settings &#8212; nxsrecconfig 4.20.1 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
+    <script src="../../_static/documentation_options.js?v=01cdbddf"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.1/index.html">v4.20.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
@@ -634,23 +635,47 @@
     <span class="n">descriptionErrors</span> <span class="o">=</span> <span class="nb">property</span><span class="p">(</span><span class="n">__getDescriptionErrors</span><span class="p">,</span>
                                  <span class="n">doc</span><span class="o">=</span><span class="s1">&#39;provides description component errors&#39;</span><span class="p">)</span>
 
+    <span class="k">def</span> <span class="nf">__selectionKey</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides the key of the cached selected datasources</span>
+
+<span class="sd">        The selected datasources depend on the datasource selection and</span>
+<span class="sd">        on the datasources of the selected components, so the key contains</span>
+<span class="sd">        the selections and the revision of the configuration server.</span>
+
+<span class="sd">        :returns: key of the current selection</span>
+<span class="sd">        :rtype: :obj:`tuple` &lt;:obj:`str`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">revision</span> <span class="o">=</span> <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">setConfigInstance</span><span class="p">()</span><span class="o">.</span><span class="n">version</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_streams</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                <span class="s2">&quot;selectedDataSources: revision cannot be read: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+            <span class="n">revision</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">revision</span><span class="p">,</span>
+                <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="p">[</span><span class="s2">&quot;ComponentSelection&quot;</span><span class="p">]),</span>
+                <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="p">[</span><span class="s2">&quot;ComponentPreselection&quot;</span><span class="p">]),</span>
+                <span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="p">[</span><span class="s2">&quot;DataSourceSelection&quot;</span><span class="p">]))</span>
+
 <div class="viewcode-block" id="Settings.selectedDataSources">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.Settings.Settings.selectedDataSources">[docs]</a>
     <span class="k">def</span> <span class="nf">selectedDataSources</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; provides selected datasources</span>
 
+<span class="sd">        With the cache configuration the datasources are cached until</span>
+<span class="sd">        the selection or the configuration server revision changes.</span>
+
 <span class="sd">        :returns: list of available selected datasources</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">cpnm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cachecpname</span><span class="p">()</span>
-        <span class="n">sdss</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">cpnm</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
-            <span class="n">sdss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="p">[</span><span class="n">cpnm</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">sdss</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">sdss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__profileManager</span><span class="o">.</span><span class="n">dataSources</span><span class="p">()</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="p">[</span><span class="n">cpnm</span><span class="p">]</span> <span class="o">=</span> <span class="n">sdss</span>
-            <span class="k">return</span> <span class="n">sdss</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__profileManager</span><span class="o">.</span><span class="n">dataSources</span><span class="p">()</span></div>
+        <span class="k">if</span> <span class="n">cpnm</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__profileManager</span><span class="o">.</span><span class="n">dataSources</span><span class="p">()</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selectionKey</span><span class="p">()</span>
+        <span class="n">cached</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="p">[</span><span class="n">cpnm</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">key</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">cached</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">key</span><span class="p">:</span>
+            <span class="n">cached</span> <span class="o">=</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__profileManager</span><span class="o">.</span><span class="n">dataSources</span><span class="p">())</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__cached</span><span class="p">[</span><span class="n">cpnm</span><span class="p">]</span> <span class="o">=</span> <span class="n">cached</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">cached</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span></div>
 
 
 <div class="viewcode-block" id="Settings.preselectedDataSources">
