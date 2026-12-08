@@ -46,6 +46,7 @@ PROPERTIES = [
     "SyncSnapshot", "WritePoolMotorPositions", "CheckDescription",
     "MutedMotorFilters", "DefaultPreselectedComponents",
     "MasterTimer", "MasterTimerFirst", "ValueRefVDS",
+    "SyncPoolDataSources",
 ]
 
 
@@ -108,6 +109,7 @@ class NXSRecSelectorModesTest(SettingsModes_test.SettingsModesTest):
             "MasterTimer": [True],
             "MasterTimerFirst": [False],
             "ValueRefVDS": [True],
+            "SyncPoolDataSources": [False],
         }
         for ky, vl in props.items():
             values[ky] = vl if isinstance(vl, list) else [vl]

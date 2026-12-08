@@ -157,6 +157,11 @@
       <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
       <DefaultPropValue>True</DefaultPropValue>
     </deviceProperties>
+    <deviceProperties name="SyncPoolDataSources" description="remove datasources of the current profile which are removed from pools, i.e. from the selection, preselection, channel properties, ordered channels and timers, with the first available timer if the timer is removed">
+      <type xsi:type="pogoDsl:BooleanType"/>
+      <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
+      <DefaultPropValue>False</DefaultPropValue>
+    </deviceProperties>
     <deviceProperties name="ValueRefVDS" description="store value references of channels to HDF5 datasets, i.e. h5file://&amp;lt;file&amp;gt;::&amp;lt;dataset&amp;gt; or h5file://&amp;lt;file&amp;gt;::&amp;lt;dataset&amp;gt;[&amp;lt;index&amp;gt;], as virtual datasets of the referenced frames, otherwise as reference strings, if the value_ref_vds channel property is not set">
       <type xsi:type="pogoDsl:BooleanType"/>
       <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
@@ -715,6 +720,14 @@
       <dataReadyEvent fire="false" libCheckCriteria="true"/>
       <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
       <properties description="mode of attributes of STEP fields in h5maps of BLISS scans, i.e. target, dataset or none" label="StepAttributes" unit="" standardUnit="" displayUnit="" format="" maxValue="" minValue="" maxAlarm="" minAlarm="" maxWarning="" minWarning="" deltaTime="" deltaValue=""/>
+    </attributes>
+    <attributes name="SyncPoolDataSources" attType="Scalar" rwType="READ" displayLevel="OPERATOR" polledPeriod="0" maxX="" maxY="" allocReadMember="true" isDynamic="false">
+      <dataType xsi:type="pogoDsl:BooleanType"/>
+      <changeEvent fire="false" libCheckCriteria="false"/>
+      <archiveEvent fire="false" libCheckCriteria="false"/>
+      <dataReadyEvent fire="false" libCheckCriteria="true"/>
+      <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
+      <properties description="remove datasources of the current profile which are removed from pools" label="SyncPoolDataSources" unit="" standardUnit="" displayUnit="" format="" maxValue="" minValue="" maxAlarm="" minAlarm="" maxWarning="" minWarning="" deltaTime="" deltaValue=""/>
     </attributes>
     <attributes name="ValueRefVDS" attType="Scalar" rwType="READ" displayLevel="OPERATOR" polledPeriod="0" maxX="" maxY="" allocReadMember="true" isDynamic="false">
       <dataType xsi:type="pogoDsl:BooleanType"/>

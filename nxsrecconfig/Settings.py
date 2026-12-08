@@ -620,6 +620,30 @@ class Settings(object):
         __setTimerFilters,
         doc='timer filters')
 
+    def __getSyncPoolDataSources(self):
+        """ get method for syncPoolDataSources attribute
+
+        :returns: if datasources removed from pools are removed
+                  from the profile
+        :rtype: :obj:`bool`
+        """
+        return self.__profileManager.syncPoolDataSources
+
+    def __setSyncPoolDataSources(self, flag):
+        """ set method for syncPoolDataSources attribute
+
+        :param flag: if datasources removed from pools are removed
+                     from the profile
+        :type flag: :obj:`bool`
+        """
+        self.__profileManager.syncPoolDataSources = bool(flag)
+
+    #: (:obj:`bool`) remove datasources removed from pools from the profile
+    syncPoolDataSources = property(
+        __getSyncPoolDataSources,
+        __setSyncPoolDataSources,
+        doc='remove datasources removed from pools from the profile')
+
     def __getMutedPreScanAttrFilters(self):
         """ get method for  timeFilters attribute
 
