@@ -2128,7 +2128,9 @@ class NXSRecSelectorClass(tango.DeviceClass):
          "from pools, i.e. from the selection, preselection, channel "
          "properties, ordered channels, unplotted components, "
          "preselecting datasources and timers, with the first "
-         "available timer if the timer is removed",
+         "available timer if the timer is removed; nothing is removed "
+         "while a pool is not available, datasources of blacklisted "
+         "pools are removed",
          [False]],
         'ValueRefVDS':
         [tango.DevBoolean,

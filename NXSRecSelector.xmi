@@ -157,7 +157,7 @@
       <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
       <DefaultPropValue>True</DefaultPropValue>
     </deviceProperties>
-    <deviceProperties name="SyncPoolDataSources" description="remove datasources of the current profile which are removed from pools, i.e. from the selection, preselection, channel properties, ordered channels, unplotted components, preselecting datasources and timers, with the first available timer if the timer is removed">
+    <deviceProperties name="SyncPoolDataSources" description="remove datasources of the current profile which are removed from pools, i.e. from the selection, preselection, channel properties, ordered channels, unplotted components, preselecting datasources and timers, with the first available timer if the timer is removed; nothing is removed while a pool is not available, datasources of blacklisted pools are removed">
       <type xsi:type="pogoDsl:BooleanType"/>
       <status abstract="false" inherited="false" concrete="true" concreteHere="true"/>
       <DefaultPropValue>False</DefaultPropValue>

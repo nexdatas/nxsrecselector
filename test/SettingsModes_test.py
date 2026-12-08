@@ -870,6 +870,39 @@ class PoolSyncTest(unittest.TestCase):
         self.assertEqual(json.loads(selector["UnplottedComponents"]), [])
         self.assertFalse(pm.syncPoolElements())
 
+    def test_switch_profile_resync(self):
+        from nxsrecconfig.ProfileManager import ProfileManager
+        # ct01 is removed from the pool but still in the mntgrp
+        selector = FakeProfileSelector([FakePool(["ct02"])])
+        stored = []
+        selector.storeSelection = lambda: stored.append(True)
+        pm = ProfileManager(selector)
+        pm.syncPoolDataSources = True
+        fetched = []
+
+        def fetch(sync=False, syncPool=True):
+            fetched.append((sync, syncPool))
+
+        def importMntGrp(jconf):
+            # the import adds ct01 back
+            dsg = json.loads(selector["DataSourceSelection"])
+            dsg["ct01"] = True
+            selector["DataSourceSelection"] = json.dumps(dsg)
+            return True
+
+        pm.fetchProfile = fetch
+        pm.mntGrpConfiguration = lambda: "{}"
+        pm._ProfileManager__updateConfigServer = lambda: None
+        pm._ProfileManager__setFromMntGrpConf = importMntGrp
+        with self.assertLogs("nxsrecconfig", "WARNING"):
+            pm.switchProfile(toActive=False)
+        # the profile is synchronized after the import
+        self.assertEqual(fetched, [(True, False)])
+        self.assertEqual(json.loads(selector["DataSourceSelection"]),
+                         {"ct02": True})
+        self.assertEqual(json.loads(selector["Timer"]), ["ct02"])
+        self.assertEqual(stored, [True])
+
     def test_macroserver_pools_available(self):
         from nxsrecconfig.MacroServerPools import MacroServerPools
         msp = MacroServerPools.__new__(MacroServerPools)

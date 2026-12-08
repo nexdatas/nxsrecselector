@@ -12,6 +12,7 @@
 	* add the XML configuration of the profile to nexus_logs/configuration of entries in the h5maps of BLISS scans, i.e. not to the scan metadata, with a size limit, and the xmllogs and xmllimit options of NXSScanMeta.register and setup_nexdatas, off by default
 	* log a warning instead of raising an error in NXSScanMeta.register and setup_nexdatas with links for BLISS without h5maps, i.e. older than 2.3.0, where the scan metadata is provided without STEP links
 	* add the SyncPoolDataSources property and attribute, i.e. datasources of the current profile which are removed from pools are removed from its selection, preselection, channel properties, ordered channels, unplotted components and timers, with the first available timer if the timer is removed, when the profile is fetched or updated; only datasources recorded as pool elements of the profile (the __poolelements__ channel property) are removed and nothing is removed if a pool cannot be read (#192)
+	* synchronize the profile with pools only if all pools of the macro server which are not blacklisted are available and the door is valid, after importing the measurement group in switchProfile, and replace malformed profile variables by defaults (#192)
 	* tagged as v4.20.0
 
 2026-12-07 Jan Kotanski <jankotan@gmail.com>

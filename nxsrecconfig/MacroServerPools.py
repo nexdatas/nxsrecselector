@@ -21,6 +21,7 @@
 """ sardana scan backend, i.e. macroserver and pools """
 
 import json
+import logging
 
 try:
     import tango
@@ -31,6 +32,9 @@ except Exception:
 from .Utils import (
     Utils, TangoUtils, MSUtils, PoolUtils, OldTangoError, PYTG_BUG_213)
 from .ScanBackend import ScanBackend
+
+#: (:class:`logging.Logger`) logger
+logger = logging.getLogger("nxsrecconfig")
 
 
 class MacroServerPools(ScanBackend):
@@ -164,6 +168,9 @@ class MacroServerPools(ScanBackend):
         pools = self.getPools(door)
         if pools and len(pools) == len(self.__poolNames):
             return True
+        logger.debug(
+            "%s of %s pools available, updating the pools of %s"
+            % (len(pools or []), len(self.__poolNames), door))
         self.updateMacroServer(door)
         return bool(self.__pools) and \
             len(self.__pools) == len(self.__poolNames)
