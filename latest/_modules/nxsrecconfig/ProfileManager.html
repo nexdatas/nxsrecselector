@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.ProfileManager &#8212; nxsrecconfig 4.19.0 documentation</title>
+    <title>nxsrecconfig.ProfileManager &#8212; nxsrecconfig 4.20.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
+    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.20</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
@@ -515,7 +516,7 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">__backend</span><span class="o">.</span><span class="n">usetEnv</span><span class="p">(</span>
                 <span class="s2">&quot;ActiveMntGrp&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__macroServerName</span><span class="p">)</span>
         <span class="n">inst</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">setConfigInstance</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">inst</span><span class="o">.</span><span class="n">AvailableSelections</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="n">TangoUtils</span><span class="o">.</span><span class="n">command</span><span class="p">(</span><span class="n">inst</span><span class="p">,</span> <span class="s2">&quot;availableSelections&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]):</span>
             <span class="n">inst</span><span class="o">.</span><span class="n">deleteSelection</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
 
 
@@ -810,9 +811,11 @@
             <span class="n">tangods</span> <span class="o">=</span> <span class="p">[[</span><span class="n">ds</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">ds</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">snapshot</span><span class="p">]</span>
         <span class="n">poolds</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__writepoolmotorpositions</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">writeallmotorpositions</span><span class="p">:</span>
-            <span class="n">poolds</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">getPoolMotors</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">poolds</span><span class="p">:</span>
-                <span class="n">tangods</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">poolds</span><span class="p">)</span>
+            <span class="n">poolmotors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">getPoolMotors</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">poolmotors</span><span class="p">:</span>
+                <span class="n">tangods</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">poolmotors</span><span class="p">)</span>
+            <span class="c1"># names of the pool motors</span>
+            <span class="n">poolds</span> <span class="o">=</span> <span class="p">[</span><span class="n">mt</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">mt</span> <span class="ow">in</span> <span class="n">poolmotors</span><span class="p">]</span>
         <span class="n">snpds</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">([(</span><span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="kc">False</span><span class="p">)</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">tangods</span><span class="p">])</span>
         <span class="n">mydsg</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">createDataSources</span><span class="p">(</span><span class="n">tangods</span><span class="p">,</span> <span class="n">mydsg</span><span class="p">)</span>
@@ -884,6 +887,8 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">defaultPreselectedComponents</span><span class="p">)</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkdescription</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">preselect</span><span class="p">()</span>
+                <span class="c1"># preselect() stores the profile only if it changes it</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">storeSelection</span><span class="p">()</span>
         <span class="k">elif</span> <span class="n">sync</span> <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__syncsnapshot</span>
                        <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">__writepoolmotorpositions</span>
                        <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">writeallmotorpositions</span><span class="p">):</span>
@@ -891,7 +896,9 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">defaultPreselectedComponents</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">changed</span><span class="p">:</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkdescription</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">preselect</span><span class="p">()</span></div>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">preselect</span><span class="p">()</span>
+                <span class="c1"># preselect() stores the profile only if it changes it</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">storeSelection</span><span class="p">()</span></div>
 
 
     <span class="k">def</span> <span class="nf">__createMntGrpConf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">datasources</span><span class="p">,</span>
@@ -1734,6 +1741,13 @@
                 <span class="n">device</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">spsource</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
                 <span class="n">attribute</span> <span class="o">=</span> <span class="n">spsource</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
                 <span class="n">exsource</span><span class="p">[</span><span class="n">source</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">host</span><span class="p">,</span> <span class="n">port</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">attribute</span><span class="p">]</span>
+            <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">spsource</span><span class="p">)</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">]</span> <span class="ow">and</span> <span class="s2">&quot;:&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spsource</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> \
+                    <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">spsource</span><span class="p">):</span>
+                <span class="c1"># sources of the default tango host,</span>
+                <span class="c1"># i.e. domain/family/member/attribute or alias/attribute</span>
+                <span class="n">device</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">spsource</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+                <span class="n">attribute</span> <span class="o">=</span> <span class="n">spsource</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                <span class="n">exsource</span><span class="p">[</span><span class="n">source</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">attribute</span><span class="p">]</span>
             <span class="n">extangods</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">name</span><span class="p">,</span> <span class="n">initsource</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">msource</span><span class="p">])</span>
 

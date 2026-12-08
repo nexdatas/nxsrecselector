@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.BlissScanMeta &#8212; nxsrecconfig 4.19.0 documentation</title>
+    <title>nxsrecconfig.BlissScanMeta &#8212; nxsrecconfig 4.20.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
+    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.20</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
@@ -194,6 +195,7 @@
 <span class="kn">import</span> <span class="nn">json</span>
 <span class="kn">import</span> <span class="nn">logging</span>
 <span class="kn">import</span> <span class="nn">posixpath</span>
+<span class="kn">import</span> <span class="nn">sys</span>
 
 <span class="kn">import</span> <span class="nn">numpy</span>
 
@@ -208,6 +210,70 @@
 
 <span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) fields exported as links to scan data</span>
 <span class="n">STEP_SKIP</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;INIT&quot;</span><span class="p">,</span> <span class="s2">&quot;FINAL&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`int`) default size limit of the XML configuration in bytes,</span>
+<span class="c1">#:    which is stored in the h5maps of scans, see :meth:`NXSScanMeta.register`</span>
+<span class="n">XML_LOGS_LIMIT</span> <span class="o">=</span> <span class="mi">200000</span>
+
+<span class="c1">#: (:obj:`str`) prefix of dynamic components which are removed after</span>
+<span class="c1">#:    the configuration is created</span>
+<span class="n">DYNAMIC_PREFIX</span> <span class="o">=</span> <span class="s2">&quot;__dynamic_component__&quot;</span>
+
+
+<span class="k">def</span> <span class="nf">_version</span><span class="p">(</span><span class="n">module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot; provides the version of a python package</span>
+
+<span class="sd">    :param module: module name</span>
+<span class="sd">    :type module: :obj:`str`</span>
+<span class="sd">    :returns: version or None</span>
+<span class="sd">    :rtype: :obj:`str`</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">import</span> <span class="nn">importlib</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module</span><span class="p">)</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<div class="viewcode-block" id="log_summary">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissScanMeta.log_summary">[docs]</a>
+<span class="k">def</span> <span class="nf">log_summary</span><span class="p">(</span><span class="n">profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">variables</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">configdevice</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot; provides a summary of the NeXus profile configuration of a scan,</span>
+<span class="sd">    i.e. the ``nexus_logs`` group of the scan entry</span>
+
+<span class="sd">    :param profile: profile name</span>
+<span class="sd">    :type profile: :obj:`str`</span>
+<span class="sd">    :param variables: configuration variables of the scan, see</span>
+<span class="sd">                      :class:`nxsrecconfig.WriterConfiguration`</span>
+<span class="sd">    :type variables: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">    :param configdevice: configuration server device or ``module``</span>
+<span class="sd">    :type configdevice: :obj:`str`</span>
+<span class="sd">    :returns: NeXus dictionary of the ``nexus_logs`` group</span>
+<span class="sd">    :rtype: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">variables</span> <span class="o">=</span> <span class="n">variables</span> <span class="ow">or</span> <span class="p">{}</span>
+
+    <span class="k">def</span> <span class="nf">names</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">ordered</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">nm</span><span class="p">)</span> <span class="k">for</span> <span class="n">nm</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">variables</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()]</span>
+        <span class="k">return</span> <span class="n">values</span> <span class="k">if</span> <span class="n">ordered</span> <span class="k">else</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
+
+    <span class="n">summary</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;@NX_class&quot;</span><span class="p">:</span> <span class="s2">&quot;NXcollection&quot;</span><span class="p">}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[</span>
+            <span class="p">(</span><span class="s2">&quot;profile&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">profile</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;components&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">cp</span> <span class="k">for</span> <span class="n">cp</span> <span class="ow">in</span> <span class="n">names</span><span class="p">(</span><span class="s2">&quot;nexus_components&quot;</span><span class="p">)</span>
+                            <span class="k">if</span> <span class="ow">not</span> <span class="n">cp</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">DYNAMIC_PREFIX</span><span class="p">)]),</span>
+            <span class="p">(</span><span class="s2">&quot;init_datasources&quot;</span><span class="p">,</span> <span class="n">names</span><span class="p">(</span><span class="s2">&quot;nexus_init_datasources&quot;</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;step_datasources&quot;</span><span class="p">,</span> <span class="n">names</span><span class="p">(</span><span class="s2">&quot;nexus_step_datasources&quot;</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;channels&quot;</span><span class="p">,</span> <span class="n">names</span><span class="p">(</span><span class="s2">&quot;mgchannels&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;config_device&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">configdevice</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;nxsrecselector_version&quot;</span><span class="p">,</span> <span class="n">_version</span><span class="p">(</span><span class="s2">&quot;nxsrecconfig&quot;</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;nxswriter_version&quot;</span><span class="p">,</span> <span class="n">_version</span><span class="p">(</span><span class="s2">&quot;nxswriter&quot;</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;nxstools_version&quot;</span><span class="p">,</span> <span class="n">_version</span><span class="p">(</span><span class="s2">&quot;nxstools&quot;</span><span class="p">)),</span>
+            <span class="p">(</span><span class="s2">&quot;python_version&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">version</span><span class="p">))]:</span>
+        <span class="k">if</span> <span class="n">value</span><span class="p">:</span>
+            <span class="n">summary</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="n">summary</span></div>
+
 
 
 <div class="viewcode-block" id="h5map_value">
@@ -423,6 +489,16 @@
         <span class="c1">#: (:obj:`str`) mode of attributes of STEP fields,</span>
         <span class="c1">#:    the StepAttributes of the selector if None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__stepattributes</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="c1">#: (:obj:`bool`) add the summary of the profile configuration</span>
+        <span class="c1">#:    to the scan entry</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__logs</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="c1">#: (:obj:`bool`) add the XML configuration to the h5maps of scans</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__xmllogs</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="c1">#: (:obj:`int`) size limit of the XML configuration in bytes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__xmllimit</span> <span class="o">=</span> <span class="n">XML_LOGS_LIMIT</span>
+        <span class="c1">#: (:obj:`dict` &lt;:obj:`str`, `any`&gt;) summary of the last</span>
+        <span class="c1">#:    configuration, see :func:`log_summary`</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">summary</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span> <span class="nf">selector</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -443,7 +519,8 @@
 <div class="viewcode-block" id="NXSScanMeta.register">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissScanMeta.NXSScanMeta.register">[docs]</a>
     <span class="k">def</span> <span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scanmeta</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;nexdatas&quot;</span><span class="p">,</span>
-                 <span class="n">links</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">h5map</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stepattributes</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+                 <span class="n">links</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">h5map</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stepattributes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">logs</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">xmllogs</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">xmllimit</span><span class="o">=</span><span class="n">XML_LOGS_LIMIT</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; registers the metadata in the BLISS user scan metadata</span>
 
 <span class="sd">        The empty category merges the metadata into the scan entry.</span>
@@ -455,7 +532,9 @@
 <span class="sd">        :param name: metadata name in the category</span>
 <span class="sd">        :type name: :obj:`str`</span>
 <span class="sd">        :param links: add STEP fields of the profile as links to</span>
-<span class="sd">                      the scan data, see :mod:`nxsrecconfig.BlissH5Map`</span>
+<span class="sd">                      the scan data, see :mod:`nxsrecconfig.BlissH5Map`,</span>
+<span class="sd">                      if BLISS generates h5maps (BLISS &gt;= 2.3.0),</span>
+<span class="sd">                      otherwise a warning is logged</span>
 <span class="sd">        :type links: :obj:`bool`</span>
 <span class="sd">        :param h5map: keep dtypes of INIT and FINAL fields and report</span>
 <span class="sd">                      fields provided by BLISS in the h5maps of scans,</span>
@@ -468,6 +547,18 @@
 <span class="sd">                       with their attributes, ``none``: no attributes,</span>
 <span class="sd">                       the ``StepAttributes`` of the selector if None</span>
 <span class="sd">        :type stepattributes: :obj:`str`</span>
+<span class="sd">        :param logs: add a summary of the profile configuration, i.e.</span>
+<span class="sd">                     the profile, components, datasources and versions,</span>
+<span class="sd">                     to the ``nexus_logs`` group of the scan entry</span>
+<span class="sd">        :type logs: :obj:`bool`</span>
+<span class="sd">        :param xmllogs: add the XML configuration of the profile to</span>
+<span class="sd">                        ``nexus_logs/configuration`` of the scan entry in</span>
+<span class="sd">                        the h5maps of scans, if BLISS generates h5maps,</span>
+<span class="sd">                        i.e. not to the scan metadata</span>
+<span class="sd">        :type xmllogs: :obj:`bool`</span>
+<span class="sd">        :param xmllimit: size limit of the XML configuration in bytes,</span>
+<span class="sd">                         larger configurations are not added</span>
+<span class="sd">        :type xmllimit: :obj:`int`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="kn">from</span> <span class="nn">bliss.scanning.scan_meta</span> <span class="kn">import</span> <span class="n">META_TIMING</span><span class="p">,</span> <span class="n">get_user_scan_meta</span>
         <span class="k">if</span> <span class="n">scanmeta</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -489,16 +580,27 @@
                     <span class="s2">&quot;NXSScanMeta: stepattributes &#39;</span><span class="si">%s</span><span class="s2">&#39; is not one of </span><span class="si">%s</span><span class="s2">&quot;</span>
                     <span class="o">%</span> <span class="p">(</span><span class="n">stepattributes</span><span class="p">,</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">STEP_ATTRIBUTES</span><span class="p">)))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__stepattributes</span> <span class="o">=</span> <span class="n">stepattributes</span>
-        <span class="k">if</span> <span class="n">links</span> <span class="ow">or</span> <span class="n">h5map</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__logs</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">logs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__xmllogs</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">xmllogs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__xmllimit</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">xmllimit</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">links</span> <span class="ow">or</span> <span class="n">h5map</span> <span class="ow">or</span> <span class="n">xmllogs</span><span class="p">:</span>
             <span class="kn">from</span> <span class="nn">.BlissH5Map</span> <span class="kn">import</span> <span class="n">installHook</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__hook</span> <span class="o">=</span> <span class="n">installHook</span><span class="p">(</span><span class="n">log</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="c1"># e.g. BLISS without h5maps, i.e. older than 2.3.0</span>
                 <span class="k">if</span> <span class="n">links</span><span class="p">:</span>
-                    <span class="k">raise</span>
-                <span class="c1"># e.g. BLISS without h5maps</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
-                    <span class="s2">&quot;NXSScanMeta: h5map hook is not installed: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">e</span><span class="p">)</span></div>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                        <span class="s2">&quot;NXSScanMeta: STEP fields are not linked, &quot;</span>
+                        <span class="s2">&quot;BLISS does not generate h5maps: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">e</span><span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__links</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="k">if</span> <span class="n">xmllogs</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                        <span class="s2">&quot;NXSScanMeta: the XML configuration is not stored, &quot;</span>
+                        <span class="s2">&quot;BLISS does not generate h5maps: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">e</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">links</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">xmllogs</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                        <span class="s2">&quot;NXSScanMeta: h5map hook is not installed: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">e</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="NXSScanMeta.unregister">
@@ -517,6 +619,9 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">__hook</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__links</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__stepattributes</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__logs</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__xmllogs</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__xmllimit</span> <span class="o">=</span> <span class="n">XML_LOGS_LIMIT</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__closeAll</span><span class="p">()</span></div>
 
 
@@ -633,6 +738,8 @@
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;NXSScanMeta: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
         <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">udata</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">summary</span> <span class="o">=</span> <span class="n">log_summary</span><span class="p">(</span>
+            <span class="n">profile</span><span class="p">,</span> <span class="n">variables</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">selector</span><span class="p">,</span> <span class="s2">&quot;configDevice&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">xml</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;data&quot;</span><span class="p">:</span> <span class="n">data</span><span class="p">}</span></div>
 
 
@@ -692,8 +799,37 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">__setOverlay</span><span class="p">(</span><span class="n">writer</span><span class="p">,</span> <span class="n">scan_info</span><span class="p">)</span>
         <span class="n">h5map</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">getFile</span><span class="p">()</span><span class="o">.</span><span class="n">h5map</span><span class="p">(</span><span class="n">skip</span><span class="o">=</span><span class="n">START_SKIP</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__setFields</span><span class="p">(</span><span class="n">scan_info</span><span class="p">,</span> <span class="n">h5map</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">entry_metadata</span><span class="p">(</span><span class="n">h5map</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__setLogs</span><span class="p">(</span><span class="n">scan_info</span><span class="p">,</span> <span class="n">xml</span><span class="p">)</span>
+        <span class="n">metadata</span> <span class="o">=</span> <span class="n">entry_metadata</span><span class="p">(</span><span class="n">h5map</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__logs</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">summary</span> <span class="ow">and</span> <span class="s2">&quot;nexus_logs&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
+            <span class="n">metadata</span><span class="p">[</span><span class="s2">&quot;nexus_logs&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">summary</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">metadata</span></div>
 
+
+    <span class="k">def</span> <span class="nf">__setLogs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scan_info</span><span class="p">,</span> <span class="n">xml</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; sets the XML configuration of the scan for the h5map hook</span>
+
+<span class="sd">        :param scan_info: scan info</span>
+<span class="sd">        :type scan_info: :obj:`dict` &lt;:obj:`str`, `any`&gt;</span>
+<span class="sd">        :param xml: XML configuration</span>
+<span class="sd">        :type xml: :obj:`str`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__hook</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">__xmllogs</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">xml</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">xml</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">size</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">__xmllimit</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">&quot;NXSScanMeta: the XML configuration (</span><span class="si">%s</span><span class="s2"> bytes) is larger &quot;</span>
+                <span class="s2">&quot;than </span><span class="si">%s</span><span class="s2"> bytes, it is not stored&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__xmllimit</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__hook</span><span class="o">.</span><span class="n">setLogs</span><span class="p">(</span><span class="n">scan_info</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__hook</span><span class="o">.</span><span class="n">setLogs</span><span class="p">(</span><span class="n">scan_info</span><span class="p">,</span> <span class="p">{</span>
+            <span class="s2">&quot;python_version&quot;</span><span class="p">:</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">version</span><span class="p">),</span> <span class="p">{}),</span>
+            <span class="s2">&quot;nexus__entry__1_xml&quot;</span><span class="p">:</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">xml</span><span class="p">),</span> <span class="p">{</span>
+                <span class="s2">&quot;nexdatas_strategy&quot;</span><span class="p">:</span> <span class="s2">&quot;CONFIG&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;nexdatas_source&quot;</span><span class="p">:</span>
+                <span class="s1">&#39;&lt;datasource name=&quot;nxsdatawriter_xmlsettings&quot; type=&quot;&quot; /&gt;&#39;</span><span class="p">}),</span>
+        <span class="p">})</span>
 
     <span class="k">def</span> <span class="nf">__setFields</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scan_info</span><span class="p">,</span> <span class="n">h5map</span><span class="p">,</span> <span class="n">update</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; sets INIT or FINAL fields of the scan for the h5map hook</span>

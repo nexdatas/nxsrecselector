@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.BlissSession &#8212; nxsrecconfig 4.19.0 documentation</title>
+    <title>nxsrecconfig.BlissSession &#8212; nxsrecconfig 4.20.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
+    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.20</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
@@ -920,7 +921,8 @@
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.BlissSession.setup_nexdatas">[docs]</a>
 <span class="k">def</span> <span class="nf">setup_nexdatas</span><span class="p">(</span><span class="n">selector</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">links</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">userdata</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">canfail</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                    <span class="n">profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">watch</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span>
-                   <span class="n">scanmeta</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">redis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">api</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+                   <span class="n">scanmeta</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">redis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">api</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                   <span class="n">logs</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">xmllogs</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">xmllimit</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot; sets up NeXus profiles of the selector in a BLISS session</span>
 
 <span class="sd">    It synchronizes the session with the selector, registers the scan</span>
@@ -928,7 +930,8 @@
 
 <span class="sd">    :param selector: NXSRecSelector device name or proxy</span>
 <span class="sd">    :type selector: :obj:`str` or `any`</span>
-<span class="sd">    :param links: add STEP fields of the profiles as links to scan data</span>
+<span class="sd">    :param links: add STEP fields of the profiles as links to scan data,</span>
+<span class="sd">                  if BLISS generates h5maps (BLISS &gt;= 2.3.0)</span>
 <span class="sd">    :type links: :obj:`bool`</span>
 <span class="sd">    :param userdata: user data of CLIENT datasources</span>
 <span class="sd">                     or a function without arguments returning them</span>
@@ -953,6 +956,15 @@
 <span class="sd">    :type api: :class:`BlissAPI`</span>
 <span class="sd">    :param log: logger</span>
 <span class="sd">    :type log: :class:`logging.Logger`</span>
+<span class="sd">    :param logs: add a summary of the profile configuration to</span>
+<span class="sd">                 the ``nexus_logs`` group of scan entries</span>
+<span class="sd">    :type logs: :obj:`bool`</span>
+<span class="sd">    :param xmllogs: add the XML configuration of the profile to</span>
+<span class="sd">                    the h5maps of scans, if BLISS generates h5maps</span>
+<span class="sd">    :type xmllogs: :obj:`bool`</span>
+<span class="sd">    :param xmllimit: size limit of the XML configuration in bytes,</span>
+<span class="sd">                     200000 if None</span>
+<span class="sd">    :type xmllimit: :obj:`int`</span>
 <span class="sd">    :returns: NeXus profiles in the session</span>
 <span class="sd">    :rtype: :class:`NXSNexDatas`</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -961,12 +973,14 @@
     <span class="n">nxsbliss</span><span class="o">.</span><span class="n">sync</span><span class="p">()</span>
     <span class="n">meta</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">scanmeta</span><span class="p">:</span>
-        <span class="kn">from</span> <span class="nn">.BlissScanMeta</span> <span class="kn">import</span> <span class="n">NXSScanMeta</span>
+        <span class="kn">from</span> <span class="nn">.BlissScanMeta</span> <span class="kn">import</span> <span class="n">NXSScanMeta</span><span class="p">,</span> <span class="n">XML_LOGS_LIMIT</span>
         <span class="n">mdata</span> <span class="o">=</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">scan</span><span class="p">:</span> <span class="n">userdata</span><span class="p">())</span> <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">userdata</span><span class="p">)</span> \
             <span class="k">else</span> <span class="n">userdata</span>
         <span class="n">meta</span> <span class="o">=</span> <span class="n">NXSScanMeta</span><span class="p">(</span><span class="n">selector</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span> <span class="n">userdata</span><span class="o">=</span><span class="n">mdata</span><span class="p">,</span>
                            <span class="n">log</span><span class="o">=</span><span class="n">log</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="n">nxsbliss</span><span class="p">)</span>
-        <span class="n">meta</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">links</span><span class="o">=</span><span class="n">links</span><span class="p">)</span>
+        <span class="n">meta</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+            <span class="n">links</span><span class="o">=</span><span class="n">links</span><span class="p">,</span> <span class="n">logs</span><span class="o">=</span><span class="n">logs</span><span class="p">,</span> <span class="n">xmllogs</span><span class="o">=</span><span class="n">xmllogs</span><span class="p">,</span>
+            <span class="n">xmllimit</span><span class="o">=</span><span class="n">XML_LOGS_LIMIT</span> <span class="k">if</span> <span class="n">xmllimit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">xmllimit</span><span class="p">)</span>
     <span class="n">watcher</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">watch</span><span class="p">:</span>
         <span class="n">watcher</span> <span class="o">=</span> <span class="n">NXSBlissWatcher</span><span class="p">(</span><span class="n">nxsbliss</span><span class="p">,</span> <span class="n">interval</span><span class="p">,</span> <span class="n">log</span><span class="p">)</span>

@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.19.0 documentation</title>
+    <title>nxsrecconfig.DynamicComponent &#8212; nxsrecconfig 4.20.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=db6269fb"></script>
+    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -34,7 +34,7 @@
         </button>
         <a class="navbar-brand" href="../../index.html">
           nxsrecconfig</a>
-        <span class="navbar-text navbar-version pull-left"><b>4.19</b></span>
+        <span class="navbar-text navbar-version pull-left"><b>4.20</b></span>
       </div>
 
         <div class="collapse navbar-collapse nav-collapse">
@@ -126,6 +126,7 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.17.0/index.html">v4.17.0</a></li>
@@ -178,7 +179,28 @@
 
 
 <span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="n">Utils</span><span class="p">,</span> <span class="n">TangoUtils</span><span class="p">,</span> <span class="n">PoolUtils</span>
-<span class="kn">from</span> <span class="nn">.WriterConfiguration</span> <span class="kn">import</span> <span class="n">valueRefVDS</span>
+<span class="kn">from</span> <span class="nn">.WriterConfiguration</span> <span class="kn">import</span> <span class="n">valueRefVDS</span><span class="p">,</span> <span class="n">valueRefFrames</span>
+
+
+<span class="c1">#: (:obj:`str`) PYEVAL code which converts a value reference to a frame</span>
+<span class="c1">#:    of a multi-frame dataset, i.e. h5file://&lt;file&gt;::&lt;dataset&gt;[&lt;index&gt;],</span>
+<span class="c1">#:    to a virtual map item which selects the frame in the dataset,</span>
+<span class="c1">#:    with the frame rank as a parameter. References without frame index</span>
+<span class="c1">#:    are passed as they are. The code is a part of the dynamic component,</span>
+<span class="c1">#:    so the writer does not need nxsrecconfig.</span>
+<span class="n">FRAME_REFERENCE_CODE</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
+<span class="s2">import json</span>
+<span class="s2">import re</span>
+<span class="s2">ref = str(ds.valueref).strip()</span>
+<span class="s2">mtch = re.match(r&quot;^(.*::.*?)</span><span class="se">\\</span><span class="s2">[</span><span class="se">\\</span><span class="s2">s*([0-9]+)</span><span class="se">\\</span><span class="s2">s*</span><span class="se">\\</span><span class="s2">]$&quot;, ref)</span>
+<span class="s2">if mtch:</span>
+<span class="s2">    index = int(mtch.group(2))</span>
+<span class="s2">    ds.result = json.dumps({</span>
+<span class="s2">        &quot;target&quot;: mtch.group(1),</span>
+<span class="s2">        &quot;sourcekey&quot;: [[index, index + 1]] + [None] * </span><span class="si">%d</span><span class="s2">})</span>
+<span class="s2">else:</span>
+<span class="s2">    ds.result = ref</span>
+<span class="s2">&quot;&quot;&quot;</span>
 
 
 <div class="viewcode-block" id="DynamicComponent">
@@ -451,7 +473,8 @@
             <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">&quot;STEP&quot;</span> <span class="ow">and</span> <span class="n">valueRefVDS</span><span class="p">(</span><span class="n">dd</span><span class="p">):</span>
                 <span class="c1"># frames referenced by the channel values</span>
                 <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createVDS</span><span class="p">(</span>
-                    <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">])</span>
+                    <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;shape&quot;</span><span class="p">],</span>
+                    <span class="n">valueRefFrames</span><span class="p">(</span><span class="n">dd</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;value_ref_pattern&quot;</span><span class="p">)))</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">xmlfield</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__createField</span><span class="p">(</span>
                     <span class="n">parent</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">dd</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span>
@@ -786,7 +809,8 @@
         <span class="k">return</span> <span class="n">field</span>
 
     <span class="nd">@classmethod</span>
-    <span class="k">def</span> <span class="nf">__createVDS</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">fname</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">sname</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">__createVDS</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">fname</span><span class="p">,</span> <span class="n">nxtype</span><span class="p">,</span> <span class="n">sname</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                    <span class="n">frames</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; creates XML node of a virtual dataset of frames referenced</span>
 <span class="sd">        by STEP values of a channel, i.e. by ``h5file://&lt;file&gt;::&lt;dataset&gt;``</span>
 
@@ -802,6 +826,9 @@
 <span class="sd">        :type record: :obj:`str`</span>
 <span class="sd">        :param shape: frame shape</span>
 <span class="sd">        :type shape: :obj:`list`&lt; :obj:`int`&gt;:</span>
+<span class="sd">        :param frames: references to frames of multi-frame datasets,</span>
+<span class="sd">                       i.e. ``h5file://&lt;file&gt;::&lt;dataset&gt;[&lt;index&gt;]``</span>
+<span class="sd">        :type frames: :obj:`bool`</span>
 <span class="sd">        :returns: etree xml vds element</span>
 <span class="sd">        :rtype dstyp: :class:`lxml.etree.Element`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -833,10 +860,27 @@
         <span class="n">dsource</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;datasource&quot;</span><span class="p">)</span>
         <span class="n">vmap</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dsource</span><span class="p">)</span>
         <span class="n">dsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">sname</span>
-        <span class="n">dsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;CLIENT&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">frames</span><span class="p">:</span>
+            <span class="n">dsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;CLIENT&quot;</span>
+            <span class="n">rec</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;record&quot;</span><span class="p">)</span>
+            <span class="n">dsource</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+            <span class="n">rec</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+            <span class="k">return</span> <span class="n">vds</span>
+
+        <span class="c1"># references to frames of multi-frame datasets are converted</span>
+        <span class="c1"># to map items which select the frames in their datasets</span>
+        <span class="n">dsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;PYEVAL&quot;</span>
+        <span class="n">cdsource</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;datasource&quot;</span><span class="p">)</span>
+        <span class="n">dsource</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cdsource</span><span class="p">)</span>
+        <span class="n">cdsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;valueref&quot;</span>
+        <span class="n">cdsource</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;CLIENT&quot;</span>
         <span class="n">rec</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;record&quot;</span><span class="p">)</span>
-        <span class="n">dsource</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+        <span class="n">cdsource</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
         <span class="n">rec</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">lxml</span><span class="o">.</span><span class="n">etree</span><span class="o">.</span><span class="n">Element</span><span class="p">(</span><span class="s2">&quot;result&quot;</span><span class="p">)</span>
+        <span class="n">dsource</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">attrib</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;result&quot;</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">text</span> <span class="o">=</span> <span class="n">FRAME_REFERENCE_CODE</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">vds</span>
 
 <div class="viewcode-block" id="DynamicComponent.remove">
