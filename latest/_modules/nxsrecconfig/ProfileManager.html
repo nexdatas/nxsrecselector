@@ -168,6 +168,7 @@
 <span class="sd">&quot;&quot;&quot;  ProfileManager &quot;&quot;&quot;</span>
 
 <span class="kn">import</span> <span class="nn">json</span>
+<span class="kn">import</span> <span class="nn">logging</span>
 
 <span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="n">TangoUtils</span><span class="p">,</span> <span class="n">PoolUtils</span><span class="p">,</span> <span class="n">Utils</span><span class="p">,</span> <span class="n">DEFAULT_UNITS</span>
 <span class="kn">from</span> <span class="nn">.Describer</span> <span class="kn">import</span> <span class="n">Describer</span>
@@ -188,6 +189,25 @@
 <span class="n">DEFAULT_RECORD_KEYS</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;serialno&#39;</span><span class="p">,</span> <span class="s1">&#39;end_time&#39;</span><span class="p">,</span> <span class="s1">&#39;start_time&#39;</span><span class="p">,</span>
                        <span class="s1">&#39;point_nb&#39;</span><span class="p">,</span> <span class="s1">&#39;timestamps&#39;</span><span class="p">,</span> <span class="s1">&#39;scan_title&#39;</span><span class="p">,</span>
                        <span class="s1">&#39;filename&#39;</span><span class="p">,</span> <span class="s1">&#39;end_reason&#39;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) pool attributes with element lists</span>
+<span class="n">POOL_ELEMENT_LISTS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;AcqChannelList&quot;</span><span class="p">,</span> <span class="s2">&quot;ExpChannelList&quot;</span><span class="p">,</span> <span class="s2">&quot;MotorList&quot;</span><span class="p">,</span>
+                      <span class="s2">&quot;IORegisterList&quot;</span><span class="p">,</span> <span class="s2">&quot;TriggerGateList&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`str`) channel property with pool elements of the profile,</span>
+<span class="c1">#:    see :meth:`ProfileManager.syncPoolDataSources`</span>
+<span class="n">POOL_ELEMENTS_KEY</span> <span class="o">=</span> <span class="s2">&quot;__poolelements__&quot;</span>
+
+<span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) profile variables with lists of datasources</span>
+<span class="n">DATASOURCE_LISTS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;OrderedChannels&quot;</span><span class="p">,</span> <span class="s2">&quot;UnplottedComponents&quot;</span><span class="p">,</span> <span class="s2">&quot;Timer&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;PreselectingDataSources&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) profile variables with dictionaries of</span>
+<span class="c1">#:    datasources</span>
+<span class="n">DATASOURCE_DICTS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;DataSourceSelection&quot;</span><span class="p">,</span> <span class="s2">&quot;DataSourcePreselection&quot;</span><span class="p">]</span>
+
+<span class="c1">#: (:class:`logging.Logger`) logger</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">&quot;nxsrecconfig&quot;</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="ProfileManager">
@@ -266,6 +286,10 @@
 
         <span class="c1">#: (:obj:`bool`) apply checks for preselected components</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">checkdescription</span> <span class="o">=</span> <span class="n">checkdescription</span>
+
+        <span class="c1">#: (:obj:`bool`) remove datasources of the profile which are</span>
+        <span class="c1">#:    removed from pools</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">syncPoolDataSources</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span> <span class="nf">__backend</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -536,6 +560,7 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">__backend</span><span class="o">.</span><span class="n">supportsMntGrps</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__updateProfileWithoutMntGrp</span><span class="p">(</span><span class="n">resetDoor</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">syncPoolElements</span><span class="p">()</span>
         <span class="n">mcp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">configCommand</span><span class="p">(</span><span class="s2">&quot;mandatoryComponents&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
         <span class="n">components</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
             <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components</span><span class="p">())</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">preselectedComponents</span><span class="p">())</span> <span class="o">|</span>
@@ -595,10 +620,13 @@
             <span class="n">amntgrp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__backend</span><span class="o">.</span><span class="n">getEnv</span><span class="p">(</span><span class="s1">&#39;ActiveMntGrp&#39;</span><span class="p">,</span> <span class="n">ms</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">toActive</span> <span class="ow">or</span> <span class="n">amntgrp</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="p">[</span><span class="s2">&quot;MntGrp&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">amntgrp</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">fetchProfile</span><span class="p">(</span><span class="n">sync</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="c1"># datasources removed from pools are removed after the import</span>
+        <span class="c1"># because the measurement group may still contain them</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fetchProfile</span><span class="p">(</span><span class="n">sync</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">syncPool</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">jconf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mntGrpConfiguration</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__updateConfigServer</span><span class="p">()</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__setFromMntGrpConf</span><span class="p">(</span><span class="n">jconf</span><span class="p">):</span>
+        <span class="n">changed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__setFromMntGrpConf</span><span class="p">(</span><span class="n">jconf</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">syncPoolElements</span><span class="p">()</span> <span class="ow">or</span> <span class="n">changed</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">storeSelection</span><span class="p">()</span></div>
 
 
@@ -866,11 +894,14 @@
 
 <div class="viewcode-block" id="ProfileManager.fetchProfile">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.ProfileManager.ProfileManager.fetchProfile">[docs]</a>
-    <span class="k">def</span> <span class="nf">fetchProfile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">fetchProfile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sync</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">syncPool</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot; fetches the profile configuration</span>
 
 <span class="sd">        :param sync: sync snapshot or motor positions</span>
 <span class="sd">        :type sync: :obj:`bool`</span>
+<span class="sd">        :param syncPool: remove datasources removed from pools,</span>
+<span class="sd">                         see :meth:`syncPoolElements`</span>
+<span class="sd">        :type syncPool: :obj:`bool`</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__updateConfigServer</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">fetchSelection</span><span class="p">()</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
@@ -898,7 +929,147 @@
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkdescription</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">preselect</span><span class="p">()</span>
                 <span class="c1"># preselect() stores the profile only if it changes it</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">storeSelection</span><span class="p">()</span></div>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">storeSelection</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">syncPool</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">syncPoolElements</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">storeSelection</span><span class="p">()</span></div>
+
+
+    <span class="k">def</span> <span class="nf">__poolElementNames</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; provides names of elements of all pools</span>
+
+<span class="sd">        :returns: element names or None if a pool cannot be read</span>
+<span class="sd">        :rtype: :obj:`set` &lt;:obj:`str`&gt;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span><span class="o">.</span><span class="n">allPoolsAvailable</span><span class="p">():</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="s2">&quot;SyncPoolDataSources: not all pools are available&quot;</span><span class="p">)</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__updatePools</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">&quot;SyncPoolDataSources: pools cannot be found: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">pool</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="s2">&quot;get_attribute_list&quot;</span><span class="p">):</span>
+                    <span class="n">attrs</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">get_attribute_list</span><span class="p">())</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">attrs</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">la</span> <span class="k">for</span> <span class="n">la</span> <span class="ow">in</span> <span class="n">POOL_ELEMENT_LISTS</span>
+                                <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">la</span><span class="p">))</span>
+                <span class="k">for</span> <span class="n">listattr</span> <span class="ow">in</span> <span class="n">POOL_ELEMENT_LISTS</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">listattr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">attrs</span><span class="p">:</span>
+                        <span class="k">continue</span>
+                    <span class="k">for</span> <span class="n">elm</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">listattr</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]:</span>
+                        <span class="k">if</span> <span class="ow">not</span> <span class="n">elm</span><span class="p">:</span>
+                            <span class="k">continue</span>
+                        <span class="n">name</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">elm</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">)</span>
+                        <span class="k">if</span> <span class="n">name</span><span class="p">:</span>
+                            <span class="n">names</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="s2">&quot;SyncPoolDataSources: elements of </span><span class="si">%s</span><span class="s2"> cannot be read: </span><span class="si">%s</span><span class="s2">&quot;</span>
+                    <span class="o">%</span> <span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">pool</span><span class="p">)(),</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)))</span>
+                <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">names</span>
+
+<div class="viewcode-block" id="ProfileManager.syncPoolElements">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.ProfileManager.ProfileManager.syncPoolElements">[docs]</a>
+    <span class="k">def</span> <span class="nf">syncPoolElements</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; removes datasources of the profile which have been removed from</span>
+<span class="sd">        pools, if :attr:`syncPoolDataSources` is set</span>
+
+<span class="sd">        Only datasources which were pool elements at the previous</span>
+<span class="sd">        synchronization are removed, i.e. the pool elements of the profile</span>
+<span class="sd">        are recorded in the ``__poolelements__`` channel property.</span>
+<span class="sd">        If the master timer is removed, the first remaining timer or</span>
+<span class="sd">        the first available timer becomes the master timer.</span>
+<span class="sd">        Nothing is removed if a pool cannot be read.</span>
+
+<span class="sd">        :returns: True if the profile has been changed</span>
+<span class="sd">        :rtype: :obj:`bool`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">syncPoolDataSources</span> <span class="ow">or</span> \
+           <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">__backend</span><span class="o">.</span><span class="n">supportsMntGrps</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__poolElementNames</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">names</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">&quot;SyncPoolDataSources: pools cannot be read, &quot;</span>
+                <span class="s2">&quot;the profile is not synchronized&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">sel</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__selector</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">original</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">DATASOURCE_LISTS</span> <span class="o">+</span> <span class="n">DATASOURCE_DICTS</span> <span class="o">+</span> \
+                <span class="p">[</span><span class="s2">&quot;ChannelProperties&quot;</span><span class="p">]:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">sel</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">&quot;null&quot;</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">original</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">],</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">DATASOURCE_LISTS</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">DATASOURCE_DICTS</span> <span class="o">+</span> <span class="p">[</span><span class="s2">&quot;ChannelProperties&quot;</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">props</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;ChannelProperties&quot;</span><span class="p">]</span>
+        <span class="n">chprops</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">pname</span><span class="p">,</span> <span class="n">pvalue</span><span class="p">)</span> <span class="k">for</span> <span class="n">pname</span><span class="p">,</span> <span class="n">pvalue</span> <span class="ow">in</span> <span class="n">props</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">pname</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pvalue</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))</span>
+
+        <span class="n">known</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">props</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">POOL_ELEMENTS_KEY</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+        <span class="n">stale</span> <span class="o">=</span> <span class="n">known</span> <span class="o">-</span> <span class="n">names</span>
+        <span class="k">if</span> <span class="n">stale</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">DATASOURCE_DICTS</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">stale</span><span class="p">:</span>
+                    <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">]</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">timers</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;Timer&quot;</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">DATASOURCE_LISTS</span><span class="p">:</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">ds</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="k">if</span> <span class="n">ds</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stale</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">pvalue</span> <span class="ow">in</span> <span class="n">chprops</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">stale</span><span class="p">:</span>
+                    <span class="n">pvalue</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">timers</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;Timer&quot;</span><span class="p">]:</span>
+                <span class="n">avtimers</span> <span class="o">=</span> <span class="n">PoolUtils</span><span class="o">.</span><span class="n">getTimers</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">timerFilters</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">avtimers</span><span class="p">:</span>
+                    <span class="n">values</span><span class="p">[</span><span class="s2">&quot;Timer&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">avtimers</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                        <span class="s2">&quot;SyncPoolDataSources: the timer </span><span class="si">%s</span><span class="s2"> is replaced &quot;</span>
+                        <span class="s2">&quot;by </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">timers</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">avtimers</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                        <span class="s2">&quot;SyncPoolDataSources: the timer </span><span class="si">%s</span><span class="s2"> is removed, &quot;</span>
+                        <span class="s2">&quot;no other timer is available&quot;</span> <span class="o">%</span> <span class="n">timers</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">&quot;SyncPoolDataSources: </span><span class="si">%s</span><span class="s2"> removed from pools </span><span class="si">%s</span><span class="s2"> removed &quot;</span>
+                <span class="s2">&quot;from the profile &#39;</span><span class="si">%s</span><span class="s2">&#39;&quot;</span>
+                <span class="o">%</span> <span class="p">(</span><span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">stale</span><span class="p">)),</span>
+                   <span class="s2">&quot;is&quot;</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">stale</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">&quot;are&quot;</span><span class="p">,</span> <span class="n">sel</span><span class="p">[</span><span class="s2">&quot;MntGrp&quot;</span><span class="p">]))</span>
+
+        <span class="c1"># pool elements of the profile for the next synchronization</span>
+        <span class="n">referenced</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">DATASOURCE_LISTS</span> <span class="o">+</span> <span class="n">DATASOURCE_DICTS</span><span class="p">:</span>
+            <span class="n">referenced</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">ds</span><span class="p">)</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">values</span><span class="p">[</span><span class="n">var</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">pvalue</span> <span class="ow">in</span> <span class="n">chprops</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="n">referenced</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">Utils</span><span class="o">.</span><span class="n">tostr</span><span class="p">(</span><span class="n">ds</span><span class="p">)</span> <span class="k">for</span> <span class="n">ds</span> <span class="ow">in</span> <span class="n">pvalue</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">referenced</span> <span class="o">&amp;</span> <span class="n">names</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">record</span><span class="p">:</span>
+            <span class="n">props</span><span class="p">[</span><span class="n">POOL_ELEMENTS_KEY</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">props</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">POOL_ELEMENTS_KEY</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+        <span class="n">changed</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">var</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">!=</span> <span class="n">original</span><span class="p">[</span><span class="n">var</span><span class="p">]:</span>
+                <span class="n">sel</span><span class="p">[</span><span class="n">var</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="n">changed</span></div>
 
 
     <span class="k">def</span> <span class="nf">__createMntGrpConf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">datasources</span><span class="p">,</span>

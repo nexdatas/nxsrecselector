@@ -207,6 +207,12 @@
 		<td> True <br> </td>
 	</tr>
 	<tr>
+		<td> SyncPoolDataSources </td>
+		<td> remove datasources of the current profile which are removed from pools, i.e. from the selection, preselection, channel properties, ordered channels, unplotted components, preselecting datasources and timers, with the first available timer if the timer is removed; nothing is removed while a pool is not available, datasources of blacklisted pools are removed </td>
+		<td> boolean </td>
+		<td> False <br> </td>
+	</tr>
+	<tr>
 		<td> ValueRefVDS </td>
 		<td> store value references of channels to HDF5 datasets, i.e. h5file://&lt;file&gt;::&lt;dataset&gt; or h5file://&lt;file&gt;::&lt;dataset&gt;[&lt;index&gt;], as virtual datasets of the referenced frames, otherwise as reference strings, if the value_ref_vds channel property is not set </td>
 		<td> boolean </td>

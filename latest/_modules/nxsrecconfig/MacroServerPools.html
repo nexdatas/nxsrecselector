@@ -169,6 +169,7 @@
 <span class="sd">&quot;&quot;&quot; sardana scan backend, i.e. macroserver and pools &quot;&quot;&quot;</span>
 
 <span class="kn">import</span> <span class="nn">json</span>
+<span class="kn">import</span> <span class="nn">logging</span>
 
 <span class="k">try</span><span class="p">:</span>
     <span class="kn">import</span> <span class="nn">tango</span>
@@ -179,6 +180,9 @@
 <span class="kn">from</span> <span class="nn">.Utils</span> <span class="kn">import</span> <span class="p">(</span>
     <span class="n">Utils</span><span class="p">,</span> <span class="n">TangoUtils</span><span class="p">,</span> <span class="n">MSUtils</span><span class="p">,</span> <span class="n">PoolUtils</span><span class="p">,</span> <span class="n">OldTangoError</span><span class="p">,</span> <span class="n">PYTG_BUG_213</span><span class="p">)</span>
 <span class="kn">from</span> <span class="nn">.ScanBackend</span> <span class="kn">import</span> <span class="n">ScanBackend</span>
+
+<span class="c1">#: (:class:`logging.Logger`) logger</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">&quot;nxsrecconfig&quot;</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="MacroServerPools">
@@ -208,6 +212,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">__macroserver</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
         <span class="c1">#: (:obj:`list` &lt;:obj:`tango.DeviceProxy`&gt;) pool instances</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="c1">#: (:obj:`list` &lt;:obj:`str`&gt;) names of pools of the macro server</span>
+        <span class="c1">#:    which are not blacklisted</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__poolNames</span> <span class="o">=</span> <span class="p">[]</span>
 
 <div class="viewcode-block" id="MacroServerPools.defaultDoor">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.MacroServerPools.MacroServerPools.defaultDoor">[docs]</a>
@@ -256,6 +263,7 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__macroserver</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__poolNames</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">host</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">port</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">door</span><span class="p">:</span>
@@ -276,6 +284,7 @@
                      <span class="k">if</span> <span class="p">(</span><span class="n">host</span> <span class="ow">and</span> <span class="s2">&quot;:&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">pn</span><span class="p">)</span>
                      <span class="k">else</span> <span class="n">pn</span>
                      <span class="k">for</span> <span class="n">pn</span> <span class="ow">in</span> <span class="n">poolNames</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">__poolNames</span> <span class="o">=</span> <span class="n">poolNames</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span> <span class="o">=</span> <span class="n">TangoUtils</span><span class="o">.</span><span class="n">getProxies</span><span class="p">(</span><span class="n">poolNames</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__macroserver</span> <span class="o">=</span> <span class="n">macroserver</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__macroserver</span></div>
@@ -309,6 +318,29 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">updateMacroServer</span><span class="p">(</span><span class="n">door</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">__pools</span></div>
+
+
+<div class="viewcode-block" id="MacroServerPools.allPoolsAvailable">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.MacroServerPools.MacroServerPools.allPoolsAvailable">[docs]</a>
+    <span class="k">def</span> <span class="nf">allPoolsAvailable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">door</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; checks if all pools of the macro server which are not</span>
+<span class="sd">        blacklisted can be read, i.e. the pools are updated if a pool</span>
+<span class="sd">        has not been available</span>
+
+<span class="sd">        :param door: door device name</span>
+<span class="sd">        :type door: :obj:`str`</span>
+<span class="sd">        :returns: True if all pools are available</span>
+<span class="sd">        :rtype: :obj:`bool`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">pools</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">getPools</span><span class="p">(</span><span class="n">door</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pools</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">pools</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__poolNames</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+            <span class="s2">&quot;</span><span class="si">%s</span><span class="s2"> of </span><span class="si">%s</span><span class="s2"> pools available, updating the pools of </span><span class="si">%s</span><span class="s2">&quot;</span>
+            <span class="o">%</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">pools</span> <span class="ow">or</span> <span class="p">[]),</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__poolNames</span><span class="p">),</span> <span class="n">door</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">updateMacroServer</span><span class="p">(</span><span class="n">door</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__pools</span><span class="p">)</span> <span class="ow">and</span> \
+            <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__pools</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">__poolNames</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="MacroServerPools.nonExistingChannels">

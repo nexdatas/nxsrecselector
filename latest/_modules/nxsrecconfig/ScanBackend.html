@@ -317,6 +317,19 @@
         <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">()</span></div>
 
 
+<div class="viewcode-block" id="ScanBackend.allPoolsAvailable">
+<a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.ScanBackend.ScanBackend.allPoolsAvailable">[docs]</a>
+    <span class="k">def</span> <span class="nf">allPoolsAvailable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">door</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; checks if all channel sources of the target can be read</span>
+
+<span class="sd">        :param door: target name, e.g. door device name</span>
+<span class="sd">        :type door: :obj:`str`</span>
+<span class="sd">        :returns: True if all channel sources are available</span>
+<span class="sd">        :rtype: :obj:`bool`</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">getPools</span><span class="p">(</span><span class="n">door</span><span class="p">))</span></div>
+
+
 <div class="viewcode-block" id="ScanBackend.isDoorRunning">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.ScanBackend.ScanBackend.isDoorRunning">[docs]</a>
     <span class="k">def</span> <span class="nf">isDoorRunning</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ms</span><span class="p">):</span>
