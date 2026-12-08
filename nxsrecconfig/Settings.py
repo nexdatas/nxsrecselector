@@ -460,21 +460,45 @@ class Settings(object):
     descriptionErrors = property(__getDescriptionErrors,
                                  doc='provides description component errors')
 
+    def __selectionKey(self):
+        """ provides the key of the cached selected datasources
+
+        The selected datasources depend on the datasource selection and
+        on the datasources of the selected components, so the key contains
+        the selections and the revision of the configuration server.
+
+        :returns: key of the current selection
+        :rtype: :obj:`tuple` <:obj:`str`>
+        """
+        try:
+            revision = Utils.tostr(
+                self.__selector.setConfigInstance().version).split(".")[-1]
+        except Exception as e:
+            self._streams.debug(
+                "selectedDataSources: revision cannot be read: %s" % str(e))
+            revision = None
+        return (revision,
+                Utils.tostr(self.__selector["ComponentSelection"]),
+                Utils.tostr(self.__selector["ComponentPreselection"]),
+                Utils.tostr(self.__selector["DataSourceSelection"]))
+
     def selectedDataSources(self):
         """ provides selected datasources
+
+        With the cache configuration the datasources are cached until
+        the selection or the configuration server revision changes.
 
         :returns: list of available selected datasources
         """
         cpnm = self.__cachecpname()
-        sdss = None
-        if cpnm in self.__cached.keys():
-            sdss = self.__cached[cpnm]
-            if sdss is None:
-                sdss = self.__profileManager.dataSources()
-                self.__cached[cpnm] = sdss
-            return sdss
-        else:
+        if cpnm not in self.__cached.keys():
             return self.__profileManager.dataSources()
+        key = self.__selectionKey()
+        cached = self.__cached[cpnm]
+        if cached is None or key[0] is None or cached[0] != key:
+            cached = (key, self.__profileManager.dataSources())
+            self.__cached[cpnm] = cached
+        return list(cached[1])
 
     def preselectedDataSources(self):
         """ provides preselected datasources

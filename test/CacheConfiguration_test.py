@@ -18,6 +18,7 @@
 #
 # unittests for the cache components of writer configurations
 #
+import json
 import unittest
 
 from nxsrecconfig.Settings import Settings
@@ -88,11 +89,16 @@ class FakeSelector(object):
     def __init__(self, config, mntgrp="mg01"):
         self.config = config
         self.mntgrp = mntgrp
+        self.profile = {
+            "ComponentSelection": "{}",
+            "ComponentPreselection": "{}",
+            "DataSourceSelection": "{}",
+        }
 
     def __getitem__(self, key):
         if key == "MntGrp":
             return self.mntgrp
-        raise KeyError(key)
+        return self.profile[key]
 
     def setConfigInstance(self):
         return self.config
@@ -103,6 +109,16 @@ class FakeSelector(object):
 
 class FakeProfileManager(object):
     writeallmotorpositions = False
+
+    def __init__(self, selector=None):
+        self.selector = selector
+        self.calls = 0
+
+    def dataSources(self):
+        """ selected datasources of the fake selector profile """
+        self.calls += 1
+        dss = json.loads(self.selector["DataSourceSelection"])
+        return sorted(ds for ds, sel in dss.items() if sel)
 
 
 class CacheSettings(Settings):
@@ -115,7 +131,8 @@ class CacheSettings(Settings):
         self._Settings__cached = {}
         self._streams = StreamSet(None)
         self._Settings__selector = FakeSelector(config)
-        self._Settings__profileManager = FakeProfileManager()
+        self._Settings__profileManager = FakeProfileManager(
+            self._Settings__selector)
         self.selected = list(components)
 
     @property
@@ -282,6 +299,57 @@ class CacheConfigurationTest(unittest.TestCase):
             raise Exception("broken")
         self.cs.components = broken
         self.assertEqual(st.cacheComponent, "")
+
+    def select(self, st, **selection):
+        """ sets the datasource selection of the fake selector profile """
+        st._Settings__selector.profile["DataSourceSelection"] = \
+            json.dumps(selection)
+
+    def test_selected_datasources_after_selection_change(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        self.select(st, ct01=True)
+        st.createWriterConfiguration([])
+        self.assertEqual(st.selectedDataSources(), ["ct01"])
+        # e.g. a ProfileConfiguration written by another client
+        self.select(st, ct01=True, ct02=True)
+        self.assertEqual(st.selectedDataSources(), ["ct01", "ct02"])
+        self.select(st, ct01=False, ct02=True)
+        self.assertEqual(st.selectedDataSources(), ["ct02"])
+
+    def test_selected_datasources_after_component_change(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        self.select(st, ct01=True)
+        st.createWriterConfiguration([])
+        pm = st._Settings__profileManager
+        st.selectedDataSources()
+        calls = pm.calls
+        # datasources of the components may change with a new revision
+        self.cs.xmlstring = "<definition><group name='new'/></definition>"
+        self.cs.storeComponent("slit1")
+        st.selectedDataSources()
+        self.assertEqual(pm.calls, calls + 1)
+
+    def test_selected_datasources_cached(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        self.select(st, ct01=True)
+        st.createWriterConfiguration([])
+        pm = st._Settings__profileManager
+        self.assertEqual(st.selectedDataSources(), ["ct01"])
+        calls = pm.calls
+        for _ in range(3):
+            self.assertEqual(st.selectedDataSources(), ["ct01"])
+        self.assertEqual(pm.calls, calls)
+        # the cached list cannot be changed by the caller
+        st.selectedDataSources().append("ct09")
+        self.assertEqual(st.selectedDataSources(), ["ct01"])
+
+    def test_selected_datasources_without_cache(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        self.select(st, ct01=True)
+        pm = st._Settings__profileManager
+        self.assertEqual(st.selectedDataSources(), ["ct01"])
+        self.assertEqual(st.selectedDataSources(), ["ct01"])
+        self.assertEqual(pm.calls, 2)
 
 
 if __name__ == '__main__':
