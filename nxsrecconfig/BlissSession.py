@@ -675,7 +675,8 @@ class NXSNexDatas(object):
 
 def setup_nexdatas(selector=None, links=False, userdata=None, canfail=True,
                    profile=None, session=None, watch=True, interval=2.0,
-                   scanmeta=True, redis=None, api=None, log=None):
+                   scanmeta=True, redis=None, api=None, log=None,
+                   logs=True, xmllogs=False, xmllimit=None):
     """ sets up NeXus profiles of the selector in a BLISS session
 
     It synchronizes the session with the selector, registers the scan
@@ -683,7 +684,8 @@ def setup_nexdatas(selector=None, links=False, userdata=None, canfail=True,
 
     :param selector: NXSRecSelector device name or proxy
     :type selector: :obj:`str` or `any`
-    :param links: add STEP fields of the profiles as links to scan data
+    :param links: add STEP fields of the profiles as links to scan data,
+                  if BLISS generates h5maps (BLISS >= 2.3.0)
     :type links: :obj:`bool`
     :param userdata: user data of CLIENT datasources
                      or a function without arguments returning them
@@ -708,6 +710,15 @@ def setup_nexdatas(selector=None, links=False, userdata=None, canfail=True,
     :type api: :class:`BlissAPI`
     :param log: logger
     :type log: :class:`logging.Logger`
+    :param logs: add a summary of the profile configuration to
+                 the ``nexus_logs`` group of scan entries
+    :type logs: :obj:`bool`
+    :param xmllogs: add the XML configuration of the profile to
+                    the h5maps of scans, if BLISS generates h5maps
+    :type xmllogs: :obj:`bool`
+    :param xmllimit: size limit of the XML configuration in bytes,
+                     200000 if None
+    :type xmllimit: :obj:`int`
     :returns: NeXus profiles in the session
     :rtype: :class:`NXSNexDatas`
     """
@@ -716,12 +727,14 @@ def setup_nexdatas(selector=None, links=False, userdata=None, canfail=True,
     nxsbliss.sync()
     meta = None
     if scanmeta:
-        from .BlissScanMeta import NXSScanMeta
+        from .BlissScanMeta import NXSScanMeta, XML_LOGS_LIMIT
         mdata = (lambda scan: userdata()) if callable(userdata) \
             else userdata
         meta = NXSScanMeta(selector, profile=profile, userdata=mdata,
                            log=log, session=nxsbliss)
-        meta.register(links=links)
+        meta.register(
+            links=links, logs=logs, xmllogs=xmllogs,
+            xmllimit=XML_LOGS_LIMIT if xmllimit is None else xmllimit)
     watcher = None
     if watch:
         watcher = NXSBlissWatcher(nxsbliss, interval, log)

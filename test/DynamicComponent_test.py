@@ -1497,6 +1497,132 @@ class DynamicComponentTest(unittest.TestCase):
             comp = self._cf.dp.Components([cpname])[0]
             self.assertEqual(header + field % (nxtype, "") + footer, comp)
 
+    # value references to frames of multi-frame datasets, #144
+    def test_create_dict_value_ref_frames(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+        dc = DynamicComponent(self._cf.dp)
+        dc.setStepDictDSources([
+            {"name": "multi", "shape": [3, 4], "dtype": "uint16",
+             "value_ref": True,
+             "value_ref_pattern": "h5file:///d/f.h5::/entry/data[{index}]"},
+            {"name": "single", "shape": [3, 4], "dtype": "uint16",
+             "value_ref": True,
+             "value_ref_pattern": "h5file:///d/f_{index}.h5::/entry/data"},
+        ])
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        root = lxml.etree.fromstring(comp.encode())
+        vdss = dict((vd.get("name"), vd) for vd in root.iter("vds"))
+        self.assertEqual(sorted(vdss.keys()), ["multi", "single"])
+
+        # references without frame index
+        ds = vdss["single"].find("map/datasource")
+        self.assertEqual((ds.get("name"), ds.get("type")),
+                         ("single", "CLIENT"))
+        self.assertEqual(ds.find("record").get("name"), "single")
+
+        # references with frame index converted to virtual map items
+        ds = vdss["multi"].find("map/datasource")
+        self.assertEqual((ds.get("name"), ds.get("type")),
+                         ("multi", "PYEVAL"))
+        cds = ds.find("datasource")
+        self.assertEqual((cds.get("name"), cds.get("type")),
+                         ("valueref", "CLIENT"))
+        self.assertEqual(cds.find("record").get("name"), "multi")
+        self.assertEqual(ds.find("result").get("name"), "result")
+        code = ds.find("result").text
+
+        class DS(object):
+            pass
+
+        res = DS()
+        for ref, item in [
+                ("h5file:///d/f.h5::/entry/data[7]",
+                 {"target": "h5file:///d/f.h5::/entry/data",
+                  "sourcekey": [[7, 8], None, None]}),
+                (" h5file:///d/f.h5::/entry/data[ 12 ] ",
+                 {"target": "h5file:///d/f.h5::/entry/data",
+                  "sourcekey": [[12, 13], None, None]})]:
+            res.valueref = ref
+            exec(code, {"ds": res})
+            self.assertEqual(json.loads(res.result), item)
+        # references without index are passed as they are
+        for ref in ["h5file:///d/f.h5::/entry/data",
+                    "h5file:///d/f.h5::/entry/data[a]"]:
+            res.valueref = ref
+            exec(code, {"ds": res})
+            self.assertEqual(res.result, ref)
+        dc.remove(cpname)
+
+        # frames written by the NeXus writer
+        try:
+            import h5py
+            import numpy
+            from nxswriter.TangoDataWriter import TangoDataWriter
+            from nxstools import h5cppwriter, h5pywriter
+            from nxsconfigserver.Merger import Merger
+        except Exception as e:
+            print("Skip writing: %s" % e)
+            return
+        writers = []
+        if h5cppwriter.is_vds_supported():
+            writers.append("h5cpp")
+        # frame selections of h5py need nxstools > 4.74.1
+        if h5pywriter.is_vds_supported() and hasattr(
+                h5pywriter.H5PYVirtualFieldLayout,
+                "_H5PYVirtualFieldLayout__extendedSource"):
+            writers.append("h5py")
+        if not writers:
+            print("Skip writing: VDS not supported")
+            return
+        # groups of the channels merged as by the configuration server
+        mgr = Merger()
+        mgr.collect(
+            [comp.replace("$var.entryname#'scan'$var.serialno", "scan1")])
+        mgr.merge()
+        xml = mgr.toString()
+        frames = numpy.arange(48, dtype="uint16").reshape(4, 3, 4)
+        base = "%s/%s%s" % (os.getcwd(), self.__class__.__name__, fun)
+        fname = "%s.h5" % base
+        src = "%s_src.h5" % base
+        singles = ["%s_src%s.h5" % (base, i) for i in range(4)]
+        order = [2, 0, 3, 1]
+        try:
+            with h5py.File(src, "w") as fl:
+                fl.create_dataset("entry/data", data=frames)
+            for i, sname in enumerate(singles):
+                with h5py.File(sname, "w") as fl:
+                    fl.create_dataset("entry/data", data=frames[i])
+            for writer in writers:
+                if os.path.exists(fname):
+                    os.remove(fname)
+                tdw = TangoDataWriter()
+                tdw.writer = writer
+                tdw.fileName = fname
+                tdw.openFile()
+                tdw.xmlsettings = xml
+                tdw.jsonrecord = "{}"
+                tdw.openEntry()
+                for i, k in enumerate(order):
+                    tdw.record(json.dumps({"data": {
+                        "multi": "h5file://%s::/entry/data[%s]" % (src, k),
+                        "single": "h5file://%s::/entry/data" % singles[i]}}))
+                tdw.closeEntry()
+                tdw.closeFile()
+                with h5py.File(fname, "r") as fl:
+                    col = fl["scan1/instrument/collection"]
+                    self.assertTrue(col["multi"].is_virtual)
+                    self.assertEqual(col["multi"].shape, (4, 3, 4))
+                    self.assertTrue(
+                        (col["multi"][()] == frames[order]).all(), writer)
+                    self.assertTrue(
+                        (col["single"][()] == frames).all(), writer)
+        finally:
+            for name in [fname, src] + singles:
+                if os.path.exists(name):
+                    os.remove(name)
+
     def test_create_dict_shapetype(self):
         fun = sys._getframe().f_code.co_name
         print("Run: %s.%s() " % (self.__class__.__name__, fun))
@@ -2439,6 +2565,133 @@ class DynamicComponentTest(unittest.TestCase):
         cpname = dc.create()
         comp = self._cf.dp.Components([cpname])[0]
         self.assertEqual(fieldunits(comp), {"ds4": "eV", "ds5": None})
+        dc.remove(cpname)
+
+    def __fieldInfo(self, comp):
+        """ provides parameters of component fields and links
+
+        :returns: ({field: (group path, strategy, units, attributes)},
+                   {link name: target})
+        """
+        root = lxml.etree.fromstring(comp.encode())
+        fields = {}
+        for fd in root.iter("field"):
+            path = []
+            parent = fd.getparent()
+            while parent is not None and parent.tag == "group":
+                path.insert(0, "%s:%s" % (parent.get("name"),
+                                          parent.get("type")))
+                parent = parent.getparent()
+            st = fd.find("strategy")
+            attrs = dict((ky, vl) for ky, vl in fd.attrib.items()
+                         if ky not in ["name", "type", "units"])
+            fields[fd.get("name")] = (
+                "/".join(path), st.get("mode") if st is not None else None,
+                fd.get("units"), attrs)
+        links = dict((lk.get("name"), lk.get("target"))
+                     for lk in root.iter("link"))
+        return fields, links
+
+    # sardana init mode with user data, #118
+    def test_create_dict_init_user_data(self):
+        fun = sys._getframe().f_code.co_name
+        print("Run: %s.%s() " % (self.__class__.__name__, fun))
+
+        entry = "$var.entryname#'scan'$var.serialno:NXentry"
+        upath = "%s/user_data:NXparameters" % entry
+        cpath = "%s/instrument:NXinstrument/collection:NXcollection" % entry
+        sources = [
+            {"name": "energy", "dtype": "float64", "shape": [],
+             "strategy": "INIT", "unit": "keV"},
+            {"name": "sample_name", "dtype": "str", "shape": [],
+             "strategy": "INIT", "nexus_type": "NX_CHAR"},
+            {"name": "positions", "dtype": "int32", "shape": [3],
+             "strategy": "INIT"},
+            {"name": "exp_c01", "dtype": "float64", "shape": [],
+             "unit": "s"},
+        ]
+
+        # default user data path, no links of init user data
+        dc = DynamicComponent(self._cf.dp)
+        dc.setStepDictDSources(sources)
+        dc.setLabelParams("{}", "{}", "{}", "{}", "{}")
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        fields, links = self.__fieldInfo(comp)
+        self.assertEqual(
+            fields,
+            {"energy": (upath, "INIT", "keV", {}),
+             "sample_name": (upath, "INIT", None, {"nexus_type": "NX_CHAR"}),
+             "positions": (upath, "INIT", None, {}),
+             "exp_c01": (cpath, "STEP", "s", {})})
+        root = lxml.etree.fromstring(comp.encode())
+        types = dict((fd.get("name"), fd.get("type"))
+                     for fd in root.iter("field"))
+        self.assertEqual(types, {"energy": "NX_FLOAT64",
+                                 "sample_name": "NX_CHAR",
+                                 "positions": "NX_INT32",
+                                 "exp_c01": "NX_FLOAT64"})
+        dims = dict((fd.get("name"), [
+            (dm.get("index"), dm.get("value")) for dm in fd.iter("dim")])
+            for fd in root.iter("field"))
+        self.assertEqual(dims["positions"], [("1", "3")])
+        self.assertEqual(dims["energy"], [])
+        self.assertEqual(list(links.keys()), ["exp_c01"])
+        records = dict((fd.get("name"),
+                        fd.find("datasource").get("type"))
+                       for fd in root.iter("field"))
+        self.assertEqual(
+            set(records.values()), set(["CLIENT"]))
+        dc.remove(cpname)
+
+        # custom user data path and links of init user data
+        mpath = "/$var.entryname#'scan'$var.serialno:NXentry/" \
+            "sample:NXsample/metadata:NXcollection"
+        dc = DynamicComponent(
+            self._cf.dp, defaultuserpath=mpath)
+        dc.setStepDictDSources(sources)
+        dc.setLabelParams("{}", "{}", "{}", "{}", "{}")
+        dc.setDefaultLinkPath(True, "", True)
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        fields, links = self.__fieldInfo(comp)
+        spath = "%s/sample:NXsample/metadata:NXcollection" % entry
+        self.assertEqual(
+            dict((ky, vl[:2]) for ky, vl in fields.items()),
+            {"energy": (spath, "INIT"),
+             "sample_name": (spath, "INIT"),
+             "positions": (spath, "INIT"),
+             "exp_c01": (cpath, "STEP")})
+        self.assertEqual(
+            sorted(links.keys()),
+            ["energy", "exp_c01", "positions", "sample_name"])
+        dc.remove(cpname)
+
+        # channel properties override the user data path, link and units
+        dc = DynamicComponent(self._cf.dp)
+        dc.setStepDictDSources(sources)
+        dc.setLabelParams(
+            json.dumps({"sample_name": "sname"}),
+            json.dumps({
+                "energy": "/$var.entryname#'scan'$var.serialno:NXentry/"
+                "instrument:NXinstrument/monochromator:NXmonochromator/"
+                "energy",
+                "sname": "/$var.entryname#'scan'$var.serialno:NXentry/"
+                "sample:NXsample/name"}),
+            json.dumps({"energy": True}),
+            "{}", "{}",
+            json.dumps({"energy": "eV"}))
+        cpname = dc.create()
+        comp = self._cf.dp.Components([cpname])[0]
+        fields, links = self.__fieldInfo(comp)
+        self.assertEqual(
+            fields["energy"][:3],
+            ("%s/instrument:NXinstrument/monochromator:NXmonochromator"
+             % entry, "INIT", "eV"))
+        self.assertEqual(
+            fields["name"][:2], ("%s/sample:NXsample" % entry, "INIT"))
+        self.assertEqual(fields["positions"][:2], (upath, "INIT"))
+        self.assertEqual(sorted(links.keys()), ["energy", "exp_c01"])
         dc.remove(cpname)
 
     # constructor test

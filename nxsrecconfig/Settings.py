@@ -159,6 +159,12 @@ class Settings(object):
         #:     of BLISS scans
         self.__stepAttributes = STEP_ATTRIBUTES[0]
 
+        #: (:obj:`bool`) store value references of channels to HDF5
+        #:     datasets as virtual datasets of the referenced frames
+        #:     by default, i.e. if the value_ref_vds channel property
+        #:     is not set
+        self.valueRefVDS = True
+
         #: (:class:`nxsrecconfg.Selector.Selector`) \
         #:   configuration selector
         self.__selector = Selector(
@@ -1642,16 +1648,41 @@ class Settings(object):
         return describer.dataSources(datasources)
 
     def createDataSources(self, datasources):
-        """ describe datasources
+        """ creates datasources of tango sources
 
         :param datasources:  JSON dictionary with
                              {``dsname``: ``tangosource``, ...}
+                             or ``dsname tangosource ...`` pairs separated
+                             by spaces, commas or semicolons
         :type datasources: :obj:`str`
         """
-        jvar = Utils.stringToDictJson(datasources)
-        jdss = json.loads(jvar)
+        if not datasources or datasources == "Not initialised":
+            jdss = {}
+        else:
+            try:
+                jdss = json.loads(datasources)
+                if not isinstance(jdss, dict):
+                    raise ValueError("not a dictionary")
+            except ValueError:
+                # ':' belongs to tango sources, i.e. host:port
+                lst = re.sub("[,;]", " ", datasources).split()
+                if len(lst) % 2:
+                    raise ValueError(
+                        "CreateDataSources: odd number of items in '%s'"
+                        % datasources)
+                jdss = dict(zip(lst[::2], lst[1::2]))
         tangods = [[name, name, source] for name, source in jdss.items()]
-        self.__profileManager.createDataSources(tangods)
+        jds = self.__profileManager.createDataSources(tangods)
+        failed = sorted("%s: %s" % (name, source)
+                        for name, source in jdss.items()
+                        if not jds.get(source))
+        if failed:
+            raise ValueError(
+                "CreateDataSources: cannot create datasources of %s, "
+                "sources should be tango attributes, e.g. "
+                "host:port/domain/family/member/attribute, "
+                "domain/family/member/attribute or alias/attribute"
+                % ", ".join(failed))
 
     def addStepDataSources(self, datasources):
         """ describe datasources

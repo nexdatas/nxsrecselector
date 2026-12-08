@@ -31,7 +31,28 @@ except Exception:
 
 
 from .Utils import Utils, TangoUtils, PoolUtils
-from .WriterConfiguration import valueRefVDS
+from .WriterConfiguration import valueRefVDS, valueRefFrames
+
+
+#: (:obj:`str`) PYEVAL code which converts a value reference to a frame
+#:    of a multi-frame dataset, i.e. h5file://<file>::<dataset>[<index>],
+#:    to a virtual map item which selects the frame in the dataset,
+#:    with the frame rank as a parameter. References without frame index
+#:    are passed as they are. The code is a part of the dynamic component,
+#:    so the writer does not need nxsrecconfig.
+FRAME_REFERENCE_CODE = """
+import json
+import re
+ref = str(ds.valueref).strip()
+mtch = re.match(r"^(.*::.*?)\\[\\s*([0-9]+)\\s*\\]$", ref)
+if mtch:
+    index = int(mtch.group(2))
+    ds.result = json.dumps({
+        "target": mtch.group(1),
+        "sourcekey": [[index, index + 1]] + [None] * %d})
+else:
+    ds.result = ref
+"""
 
 
 class DynamicComponent(object):
@@ -287,7 +308,8 @@ class DynamicComponent(object):
             if strategy == "STEP" and valueRefVDS(dd):
                 # frames referenced by the channel values
                 xmlfield = self.__createVDS(
-                    parent, field, nxtype, alias, dd["name"], dd["shape"])
+                    parent, field, nxtype, alias, dd["name"], dd["shape"],
+                    valueRefFrames(dd.get("value_ref_pattern")))
             else:
                 xmlfield = self.__createField(
                     parent, field, nxtype, alias, dd["name"],
@@ -619,7 +641,8 @@ class DynamicComponent(object):
         return field
 
     @classmethod
-    def __createVDS(cls, parent, fname, nxtype, sname, record, shape=None):
+    def __createVDS(cls, parent, fname, nxtype, sname, record, shape=None,
+                    frames=False):
         """ creates XML node of a virtual dataset of frames referenced
         by STEP values of a channel, i.e. by ``h5file://<file>::<dataset>``
 
@@ -635,6 +658,9 @@ class DynamicComponent(object):
         :type record: :obj:`str`
         :param shape: frame shape
         :type shape: :obj:`list`< :obj:`int`>:
+        :param frames: references to frames of multi-frame datasets,
+                       i.e. ``h5file://<file>::<dataset>[<index>]``
+        :type frames: :obj:`bool`
         :returns: etree xml vds element
         :rtype dstyp: :class:`lxml.etree.Element`
         """
@@ -666,10 +692,27 @@ class DynamicComponent(object):
         dsource = lxml.etree.Element("datasource")
         vmap.append(dsource)
         dsource.attrib["name"] = sname
-        dsource.attrib["type"] = "CLIENT"
+        if not frames:
+            dsource.attrib["type"] = "CLIENT"
+            rec = lxml.etree.Element("record")
+            dsource.append(rec)
+            rec.attrib["name"] = record
+            return vds
+
+        # references to frames of multi-frame datasets are converted
+        # to map items which select the frames in their datasets
+        dsource.attrib["type"] = "PYEVAL"
+        cdsource = lxml.etree.Element("datasource")
+        dsource.append(cdsource)
+        cdsource.attrib["name"] = "valueref"
+        cdsource.attrib["type"] = "CLIENT"
         rec = lxml.etree.Element("record")
-        dsource.append(rec)
+        cdsource.append(rec)
         rec.attrib["name"] = record
+        result = lxml.etree.Element("result")
+        dsource.append(result)
+        result.attrib["name"] = "result"
+        result.text = FRAME_REFERENCE_CODE % len(shape)
         return vds
 
     def remove(self, name):

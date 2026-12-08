@@ -301,7 +301,7 @@ class FakeSelector(object):
         selector = self
 
         class Config(object):
-            def AvailableSelections(self):
+            def availableSelections(self):
                 return list(selector.selections)
 
             def deleteSelection(self, name):

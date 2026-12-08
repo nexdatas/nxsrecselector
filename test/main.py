@@ -70,6 +70,8 @@ import WriterConfiguration_test
 import TangoHosts_test
 import BlissScanMeta_test
 import BlissBackend_test
+import SettingsModes_test
+import NXSRecSelectorModes_test
 
 # list of available databases
 DB_AVAILABLE = []
@@ -188,6 +190,9 @@ def main():
     settingssuite1b.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(BasicSettings3_test))
 
+    settingssuite1b.addTests(
+        unittest.defaultTestLoader.loadTestsFromModule(SettingsModes_test))
+
     settingssuite2.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(ExtraSettings_test))
 
@@ -208,6 +213,10 @@ def main():
     serversuite1b.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(
             BasicNXSRecSelector3_test))
+
+    serversuite1b.addTests(
+        unittest.defaultTestLoader.loadTestsFromModule(
+            NXSRecSelectorModes_test))
 
     serversuite2.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(

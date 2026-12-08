@@ -1,4 +1,19 @@
 2026-12-07 Jan Kotanski <jankotan@gmail.com>
+	* add the ValueRefVDS property and attribute, i.e. value references of channels to HDF5 datasets are stored as virtual datasets of the referenced frames (default) or as reference strings, and the value_ref_vds channel property which overrides it for its channel (#144)
+	* store value references to frames of multi-frame HDF5 datasets, i.e. h5file://<file>::<dataset>[<index>], as virtual datasets which select the frames in their datasets, with a PYEVAL datasource in dynamic components converting the references to virtual map items, while references without index are stored as before (#144)
+	* keep pool motors covered by preselected components in the datasource preselection when WritePoolMotorPositions is set, i.e. compare names of pool motors (#76)
+	* fix deleteProfile for the configuration server module mode, i.e. ConfigDevice=module (#2)
+	* store the profile after SyncProfile or fetchProfile changes its preselection, also when CheckDescription is off or preselect does not change it (#7)
+	* accept ``dsname tangosource`` pairs separated by spaces, commas or semicolons in CreateDataSources, with ':' kept in sources, i.e. host:port, and raise an error for an odd number of items (#8)
+	* create datasources of tango sources without tango host, i.e. domain/family/member/attribute or alias/attribute of the default tango host, in CreateDataSources, synchronized snapshots, pool motors and tango channels of measurement groups, and report sources which cannot be created in CreateDataSources instead of skipping them silently (nxselector#77)
+	* add tests for CreateDataSources (#8), SyncSnapshot (#7), WritePoolMotorPositions (#76), the configuration server module mode (#2), also running the NXSRecSelector server, and for sardana user data in the INIT mode (#118)
+	* retry writing device properties in server tests with a longer timeout of the tango database (#251)
+	* add a summary of the profile configuration, i.e. the profile, components, datasources, channels, the configuration server and versions, to the nexus_logs group of entries of BLISS scans, and the logs option of NXSScanMeta.register and setup_nexdatas
+	* add the XML configuration of the profile to nexus_logs/configuration of entries in the h5maps of BLISS scans, i.e. not to the scan metadata, with a size limit, and the xmllogs and xmllimit options of NXSScanMeta.register and setup_nexdatas, off by default
+	* log a warning instead of raising an error in NXSScanMeta.register and setup_nexdatas with links for BLISS without h5maps, i.e. older than 2.3.0, where the scan metadata is provided without STEP links
+	* tagged as v4.20.0
+
+2026-12-07 Jan Kotanski <jankotan@gmail.com>
 	* persist the nexus_path channel property in measurement groups, i.e. update it from nexus_path of measurement group channels, without removing paths of other datasources (#142)
 	* add units of channels to fields of dynamic components, i.e. data_units of measurement group channels reported by sardana, by default units of their attributes (#141)
 	* add the data_units channel property, i.e. units of fields in dynamic components which override units of channels, also of datasources outside the measurement group, persisted as data_units of measurement group channels (#141)

@@ -340,7 +340,7 @@ class ProfileManager(object):
             self.__backend.usetEnv(
                 "ActiveMntGrp", self.__macroServerName)
         inst = self.__selector.setConfigInstance()
-        if name in inst.AvailableSelections():
+        if name in (TangoUtils.command(inst, "availableSelections") or []):
             inst.deleteSelection(name)
 
     def updateProfile(self, sync=False, resetDoor=False):
@@ -619,9 +619,11 @@ class ProfileManager(object):
             tangods = [[ds[1], ds[1], ds[0]] for ds in snapshot]
         poolds = []
         if self.__writepoolmotorpositions or self.writeallmotorpositions:
-            poolds = self.getPoolMotors()
-            if poolds:
-                tangods.extend(poolds)
+            poolmotors = self.getPoolMotors()
+            if poolmotors:
+                tangods.extend(poolmotors)
+            # names of the pool motors
+            poolds = [mt[0] for mt in poolmotors]
         snpds = dict([(ds[0], False) for ds in tangods])
         mydsg = {}
         self.createDataSources(tangods, mydsg)
@@ -691,6 +693,8 @@ class ProfileManager(object):
                     self.defaultPreselectedComponents)
                 if self.checkdescription:
                     self.__selector.preselect()
+                # preselect() stores the profile only if it changes it
+                self.__selector.storeSelection()
         elif sync and (self.__syncsnapshot
                        or self.__writepoolmotorpositions
                        or self.writeallmotorpositions):
@@ -699,6 +703,8 @@ class ProfileManager(object):
             if changed:
                 if self.checkdescription:
                     self.__selector.preselect()
+                # preselect() stores the profile only if it changes it
+                self.__selector.storeSelection()
 
     def __createMntGrpConf(self, datasources,
                            componentdatasources, description):
@@ -1537,6 +1543,13 @@ class ProfileManager(object):
                 device = "/".join(spsource[1:-1])
                 attribute = spsource[-1]
                 exsource[source] = [host, port, device, attribute]
+            elif len(spsource) in [2, 4] and ":" not in spsource[0] \
+                    and all(spsource):
+                # sources of the default tango host,
+                # i.e. domain/family/member/attribute or alias/attribute
+                device = "/".join(spsource[:-1])
+                attribute = spsource[-1]
+                exsource[source] = [None, None, device, attribute]
             extangods.append(
                 [name, initsource, source, msource])
 

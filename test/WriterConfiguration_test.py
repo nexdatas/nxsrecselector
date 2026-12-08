@@ -26,7 +26,8 @@ import numpy
 
 import nxsrecconfig.WriterConfiguration as WCModule
 from nxsrecconfig.WriterConfiguration import (
-    WriterConfiguration, NumpyEncoder, valueRefVDS, channelValueDType)
+    WriterConfiguration, NumpyEncoder, valueRefVDS, channelValueDType,
+    valueRefFrames)
 
 
 class Desc(object):
@@ -382,12 +383,13 @@ class ValueRefTest(unittest.TestCase):
 
     H5REF = "h5file:///data/{scan}/img_{index:05d}.h5::/entry/data/data"
 
-    def channels(self, profile=None, desc=None, log=None, **kwargs):
+    def channels(self, profile=None, desc=None, log=None, selector=None,
+                 **kwargs):
         """ creates the writer configuration of one 2D channel
 
         :returns: channel description passed to the dynamic component
         """
-        selector = FakeSelector(components=[], cpsources={})
+        selector = selector or FakeSelector(components=[], cpsources={})
         conf = {"ComponentsFromMntGrp": False, "DynamicComponents": True,
                 "ConfigVariables": "{}"}
         conf.update(profile or {})
@@ -633,6 +635,103 @@ class ValueRefTest(unittest.TestCase):
         # by default, virtual datasets
         ch = self.channels({"ChannelProperties": props})
         self.assertTrue(valueRefVDS(ch))
+
+    def test_value_ref_vds_switch(self):
+        """ the value_ref_vds channel property and ValueRefVDS of the
+        selector, #144 """
+
+        class OldSelector(FakeSelector):
+            def read_attribute(self, name):
+                raise Exception("no attribute %s" % name)
+
+        class ProxySelector(FakeSelector):
+            def __init__(self, value):
+                FakeSelector.__init__(self)
+                self.value = value
+
+            def read_attribute(self, name):
+                class Attr(object):
+                    pass
+                attr = Attr()
+                attr.value = self.value if name == "ValueRefVDS" else None
+                return attr
+
+        def selector(value=None):
+            sel = FakeSelector(components=[], cpsources={})
+            if value is not None:
+                sel.valueRefVDS = value
+            return sel
+
+        for sel, prop, vds in [
+                # defaults of selectors
+                (selector(), None, True),
+                (selector(True), None, True),
+                (selector(False), None, False),
+                (ProxySelector(True), None, True),
+                (ProxySelector(False), None, False),
+                (OldSelector(), None, True),
+                # channel properties
+                (selector(False), True, True),
+                (selector(False), "True", True),
+                (selector(True), False, False),
+                (selector(True), "false", False),
+                (ProxySelector(False), True, True),
+                (OldSelector(), False, False)]:
+            props = {"value_ref_enabled": {"image": True},
+                     "value_ref_pattern": {"image": self.H5REF}}
+            if prop is not None:
+                props["value_ref_vds"] = {"image": prop, "other": True}
+            log = Log()
+            ch = self.channels({"ChannelProperties": json.dumps(props)},
+                               log=log, selector=sel)
+            self.assertEqual(ch["value_ref"], True)
+            self.assertEqual(valueRefVDS(ch), vds, (sel, prop))
+            if vds:
+                self.assertEqual(ch["shape"], [512, 256])
+                self.assertEqual(ch["dtype"], "uint16")
+            else:
+                # one reference string per scan point
+                self.assertEqual(ch["shape"], [])
+                self.assertEqual(ch["dtype"], "string")
+                self.assertTrue(any("ValueRefVDS is off" in m
+                                    for (k, m) in log.messages))
+
+        # no frame dtype lookup of string references
+        names = []
+        original = WCModule.channelValueDType
+        WCModule.channelValueDType = lambda name: names.append(name)
+        try:
+            props = {"value_ref_enabled": {"image": True},
+                     "value_ref_pattern": {"image": self.H5REF},
+                     "value_ref_vds": {"image": False}}
+            ch = self.channels({"ChannelProperties": json.dumps(props)},
+                               desc=Desc("lima/image", [512, 256], "str"))
+        finally:
+            WCModule.channelValueDType = original
+        self.assertEqual(names, [])
+        self.assertEqual(ch["dtype"], "string")
+
+    def test_value_ref_frames(self):
+        """ references to frames of multi-frame datasets, #144 """
+        for pattern, frames in [
+                ("h5file:///a/b.h5::/entry/data[{index}]", True),
+                ("H5FILE:///a/b_{scan}.h5:: /entry/data[ {index} ] ", True),
+                ("h5file:///a/b.h5::/entry/data[3]", True),
+                ("h5file:///a/b.h5::/entry/data", False),
+                ("h5file:///a/b[1].h5::/entry/data", False),
+                ("h5file:///a/b.h5", False),
+                ("file:///a/b.h5::/entry/data[{index}]", False),
+                ("", False),
+                (None, False)]:
+            self.assertEqual(valueRefFrames(pattern), frames, pattern)
+
+        # the frame references keep the virtual datasets
+        pattern = "h5file:///a/b.h5::/entry/data[{index}]"
+        props = json.dumps({"value_ref_enabled": {"image": True},
+                            "value_ref_pattern": {"image": pattern}})
+        ch = self.channels({"ChannelProperties": props})
+        self.assertTrue(valueRefVDS(ch))
+        self.assertEqual(ch["value_ref_pattern"], pattern)
 
     def test_channel_value_dtype_without_device(self):
         self.assertEqual(

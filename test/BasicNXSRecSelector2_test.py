@@ -89,10 +89,19 @@ class BasicNXSRecSelector2Test(BasicSettings2_test.BasicSettings2Test):
 
     def setProp(self, rc, name, value):
         db = tango.Database()
+        # a busy Tango DB in CI may exceed the default 3s timeout
+        db.set_timeout_millis(10000)
         name = "" + name[0].upper() + name[1:]
-        db.put_device_property(
-            self._sv.new_device_info_writer.name,
-            {name: value})
+        for trial in range(3):
+            try:
+                db.put_device_property(
+                    self._sv.new_device_info_writer.name,
+                    {name: value})
+                break
+            except tango.DevFailed:
+                if trial == 2:
+                    raise
+                time.sleep(1)
         rc.Init()
 
     # opens config server
