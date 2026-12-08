@@ -2126,7 +2126,8 @@ class NXSRecSelectorClass(tango.DeviceClass):
         [tango.DevBoolean,
          "remove datasources of the current profile which are removed "
          "from pools, i.e. from the selection, preselection, channel "
-         "properties, ordered channels and timers, with the first "
+         "properties, ordered channels, unplotted components, "
+         "preselecting datasources and timers, with the first "
          "available timer if the timer is removed",
          [False]],
         'ValueRefVDS':

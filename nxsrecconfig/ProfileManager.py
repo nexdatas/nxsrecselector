@@ -438,10 +438,13 @@ class ProfileManager(object):
             amntgrp = self.__backend.getEnv('ActiveMntGrp', ms)
             if not toActive or amntgrp:
                 self.__selector["MntGrp"] = amntgrp
-        self.fetchProfile(sync=True)
+        # datasources removed from pools are removed after the import
+        # because the measurement group may still contain them
+        self.fetchProfile(sync=True, syncPool=False)
         jconf = self.mntGrpConfiguration()
         self.__updateConfigServer()
-        if self.__setFromMntGrpConf(jconf):
+        changed = self.__setFromMntGrpConf(jconf)
+        if self.syncPoolElements() or changed:
             self.__selector.storeSelection()
 
     def __updateProfileWithoutMntGrp(self, resetDoor=False):
@@ -697,11 +700,14 @@ class ProfileManager(object):
             changed = True
         return changed
 
-    def fetchProfile(self, sync=False):
+    def fetchProfile(self, sync=False, syncPool=True):
         """ fetches the profile configuration
 
         :param sync: sync snapshot or motor positions
         :type sync: :obj:`bool`
+        :param syncPool: remove datasources removed from pools,
+                         see :meth:`syncPoolElements`
+        :type syncPool: :obj:`bool`
         """
         self.__updateConfigServer()
         if self.__selector.fetchSelection() is False:
@@ -730,7 +736,7 @@ class ProfileManager(object):
                     self.__selector.preselect()
                 # preselect() stores the profile only if it changes it
                 self.__selector.storeSelection()
-        if self.syncPoolElements():
+        if syncPool and self.syncPoolElements():
             self.__selector.storeSelection()
 
     def __poolElementNames(self):
@@ -739,7 +745,16 @@ class ProfileManager(object):
         :returns: element names or None if a pool cannot be read
         :rtype: :obj:`set` <:obj:`str`>
         """
-        self.__updatePools()
+        try:
+            if not self.__selector.allPoolsAvailable():
+                logger.warning(
+                    "SyncPoolDataSources: not all pools are available")
+                return None
+            self.__updatePools()
+        except Exception as e:
+            logger.warning(
+                "SyncPoolDataSources: pools cannot be found: %s" % str(e))
+            return None
         if not self.__pools:
             return None
         names = set()
@@ -791,12 +806,14 @@ class ProfileManager(object):
             return False
         sel = self.__selector
         values = {}
+        original = {}
         for var in DATASOURCE_LISTS + DATASOURCE_DICTS + \
                 ["ChannelProperties"]:
             try:
                 values[var] = json.loads(sel[var] or "null")
             except Exception:
                 values[var] = None
+            original[var] = json.dumps(values[var], sort_keys=True)
         for var in DATASOURCE_LISTS:
             if not isinstance(values[var], list):
                 values[var] = []
@@ -852,9 +869,8 @@ class ProfileManager(object):
 
         changed = False
         for var, value in values.items():
-            jvalue = json.dumps(value)
-            if json.loads(sel[var] or "null") != value:
-                sel[var] = jvalue
+            if json.dumps(value, sort_keys=True) != original[var]:
+                sel[var] = json.dumps(value)
                 changed = True
         return changed
 

@@ -778,9 +778,11 @@ class FakeProfileSelector(dict):
     class Backend(object):
         supportsMntGrps = True
 
-    def __init__(self, pools):
+    def __init__(self, pools, available=True, error=None):
         dict.__init__(self)
         self.pools = pools
+        self.available = available
+        self.error = error
         self.backend = self.Backend()
         self["MntGrp"] = "mg1"
         self["DataSourceSelection"] = json.dumps(
@@ -795,7 +797,14 @@ class FakeProfileSelector(dict):
              "__poolelements__": ["ct01", "ct02"]})
 
     def getPools(self):
+        if self.error:
+            raise Exception(self.error)
         return self.pools
+
+    def allPoolsAvailable(self):
+        if self.error:
+            raise Exception(self.error)
+        return self.available
 
 
 class PoolSyncTest(unittest.TestCase):
@@ -833,6 +842,59 @@ class PoolSyncTest(unittest.TestCase):
                          {"label": {}, "__poolelements__": ["ct02"]})
         # nothing more to change
         self.assertFalse(pm.syncPoolElements())
+
+    def test_missing_pools(self):
+        from nxsrecconfig.ProfileManager import ProfileManager
+        for kwargs, msg in [
+                ({"available": False}, "not all pools are available"),
+                ({"error": "Door '' cannot be found"},
+                 "pools cannot be found: Door '' cannot be found")]:
+            # ct01 is in a pool which is not available
+            selector = FakeProfileSelector([FakePool(["ct02"])], **kwargs)
+            before = dict(selector)
+            pm = ProfileManager(selector)
+            pm.syncPoolDataSources = True
+            with self.assertLogs("nxsrecconfig", "WARNING") as cm:
+                self.assertFalse(pm.syncPoolElements())
+            self.assertEqual(dict(selector), before)
+            self.assertTrue(any(msg in out for out in cm.output), cm.output)
+
+    def test_malformed_variables(self):
+        from nxsrecconfig.ProfileManager import ProfileManager
+        selector = FakeProfileSelector([FakePool(["ct01", "ct02"])])
+        selector["UnplottedComponents"] = "not a json"
+        pm = ProfileManager(selector)
+        pm.syncPoolDataSources = True
+        # malformed variables are replaced by defaults
+        self.assertTrue(pm.syncPoolElements())
+        self.assertEqual(json.loads(selector["UnplottedComponents"]), [])
+        self.assertFalse(pm.syncPoolElements())
+
+    def test_macroserver_pools_available(self):
+        from nxsrecconfig.MacroServerPools import MacroServerPools
+        msp = MacroServerPools.__new__(MacroServerPools)
+        calls = []
+        # pool2 is not available at the first update and pool3 never
+        states = [(["p1", "p2"], ["p1"]), (["p1", "p2"], ["p1", "p2"]),
+                  (["p1", "p3"], ["p1"]), (["p1", "p3"], ["p1"])]
+
+        def update(door):
+            names, pools = states[len(calls)]
+            calls.append(door)
+            msp._MacroServerPools__poolNames = names
+            msp._MacroServerPools__pools = pools
+
+        msp.updateMacroServer = update
+        msp._MacroServerPools__pools = []
+        msp._MacroServerPools__poolNames = []
+        self.assertTrue(msp.allPoolsAvailable("d1"))
+        self.assertEqual(len(calls), 2)
+        # cached pools
+        self.assertTrue(msp.allPoolsAvailable("d1"))
+        self.assertEqual(len(calls), 2)
+        msp._MacroServerPools__pools = []
+        self.assertFalse(msp.allPoolsAvailable("d1"))
+        self.assertEqual(len(calls), 4)
 
 
 if __name__ == '__main__':

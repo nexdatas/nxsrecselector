@@ -339,6 +339,14 @@ class Selector(object):
         """
         return self.__msp.getPools(self["Door"])
 
+    def allPoolsAvailable(self):
+        """ checks if all pools can be read
+
+        :returns: True if all pools are available
+        :rtype: :obj:`bool`
+        """
+        return self.__msp.allPoolsAvailable(self["Door"])
+
     def getMacroServer(self):
         """ provides MacroServer name
 
