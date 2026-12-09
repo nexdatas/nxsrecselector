@@ -294,6 +294,47 @@ class WriterConfigurationTest(unittest.TestCase):
         self.assertTrue(any("'mot01' will not be stored" in w
                             for w in warnings))
 
+    def test_empty_dynamic_component_is_skipped(self):
+        # all channels are written by the component, nothing is preselected
+        selector = FakeSelector(
+            components=["slit1"],
+            cpsources={"slit1": [source("exp_c01"), source("exp_c02"),
+                                 source("mot01")]})
+        wc = WriterConfiguration(
+            selector, self.profile(DataSourcePreselection=json.dumps({})),
+            {}, Log(), getalias=getalias)
+        wc.create(self.env(), {})
+        names = [c[0] if isinstance(c, tuple) else c for c in selector.calls]
+        self.assertNotIn("createDynamicComponent", names)
+        self.assertFalse(wc.dynamicCreated)
+        self.assertEqual(wc.dynamicCP,
+                         WriterConfiguration.NO_DYNAMIC_COMPONENT)
+        created = [c[1] for c in selector.calls
+                   if c[0] == "createWriterConfiguration"][0]
+        self.assertEqual(created, ["slit1"])
+        wc.removeDynamicComponent()
+        self.assertNotIn(
+            "removeDynamicComponent",
+            [c[0] for c in selector.calls if isinstance(c, tuple)])
+
+    def test_dynamic_component_with_user_data(self):
+        selector = FakeSelector(
+            components=["slit1"],
+            cpsources={"slit1": [source("exp_c01"), source("exp_c02"),
+                                 source("mot01")]})
+        wc = WriterConfiguration(
+            selector, self.profile(DataSourcePreselection=json.dumps({})),
+            {}, Log(), getalias=getalias)
+        # user data without a datasource is written by the dynamic component
+        wc.create(self.env(), {"sample": "water"})
+        self.assertTrue(wc.dynamicCreated)
+        created = [c[1] for c in selector.calls
+                   if c[0] == "createWriterConfiguration"][0]
+        self.assertIn("__dynamic_component__1", created)
+        wc.removeDynamicComponent()
+        self.assertIn(("removeDynamicComponent", "__dynamic_component__1"),
+                      selector.calls)
+
     def test_dict_channels(self):
         selector = FakeSelector(components=[], cpsources={})
         wc = WriterConfiguration(

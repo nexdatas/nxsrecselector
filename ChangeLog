@@ -1,3 +1,8 @@
+2026-12-09 Jan Kotanski <jankotan@gmail.com>
+	* do not create, merge and remove a dynamic component without channels, datasources or user data at the scan start, i.e. WriterConfiguration.dynamicCreated is False and removeDynamicComponent is skipped
+	* describe the datasources of the cache component of CacheConfiguration only once for its validated cache key at the scan start, i.e. ComponentSources of the cache component validated by CacheComponent reuses the description of the same key and configuration variables
+	* tagged as v4.20.2
+
 2026-12-08 Jan Kotanski <jankotan@gmail.com>
 	* renew the cached selected datasources of CacheConfiguration when the datasource or component selection or the configuration server revision changes, i.e. not only after CreateWriterConfiguration, e.g. after writing ProfileConfiguration, fetchProfile or switchProfile, so that newly selected datasources are written and deselected ones are not (#255)
 	* tagged as v4.20.1

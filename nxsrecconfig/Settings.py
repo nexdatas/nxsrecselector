@@ -131,6 +131,12 @@ class Settings(object):
         self.cacheConfiguration = cacheconfiguration
         #: (:obj:`dict` <:obj:`str`, `any`>) cached component names
         self.__cached = {}
+        #: ((:obj:`str`, :obj:`str`)) cache component and its key
+        #:    validated by cacheComponent, used once by componentSources
+        self.__validated = None
+        #: (:obj:`dict` <:obj:`str`, (:obj:`tuple`, :obj:`str`)>)
+        #:    datasource descriptions of cache components by their keys
+        self.__cachedSources = {}
         #: (:obj:`bool`) global user data flag
         self.globalUserData = globaluserdata
         #: (:obj:`str`) global user data json dict
@@ -299,9 +305,10 @@ class Settings(object):
                     else:
                         xmls = TangoUtils.command(
                             configdevice, "components", [cpnm])
-                        if xmls and self.cacheKey(xmls[0]) == \
-                                self.__currentCacheKey(configdevice):
+                        key = self.__currentCacheKey(configdevice)
+                        if xmls and self.cacheKey(xmls[0]) == key:
                             cp = cpnm
+                            self.__validated = (cpnm, key)
             except Exception as e:
                 self._streams.debug(
                     "cacheComponent: %s cannot be validated: %s"
@@ -1479,6 +1486,12 @@ class Settings(object):
         server, i.e. ``__configuration_<mntgrp>__``
         """
         self.__cached = {}
+        #: ((:obj:`str`, :obj:`str`)) cache component and its key
+        #:    validated by cacheComponent, used once by componentSources
+        self.__validated = None
+        #: (:obj:`dict` <:obj:`str`, (:obj:`tuple`, :obj:`str`)>)
+        #:    datasource descriptions of cache components by their keys
+        self.__cachedSources = {}
         try:
             for cp in self.availableComponents():
                 if cp.startswith("__configuration_") and cp.endswith("__"):
@@ -1520,6 +1533,15 @@ class Settings(object):
         :returns: JSON string with description of client datasources
         :rtype: :obj:`str`
         """
+        # the descriptions of a cache component validated just before,
+        # e.g. at the scan start, depend only on its key and the variables
+        validated, self.__validated = self.__validated, None
+        memokey = None
+        if validated and cps and list(cps) == [validated[0]]:
+            memokey = (validated[1], Utils.tostr(self.configVariables))
+            memo = self.__cachedSources.get(validated[0])
+            if memo is not None and memo[0] == memokey:
+                return memo[1]
         nexusconfig_device = self.__selector.setConfigInstance()
         describer = Describer(nexusconfig_device)
         if cps:
@@ -1528,6 +1550,8 @@ class Settings(object):
             cp = self.components
         dc = describer.components(cp, '', '', self.configVariables)
         jdc = json.dumps(dc)
+        if memokey is not None:
+            self.__cachedSources[validated[0]] = (memokey, jdc)
         return jdc
 
     def createWriterConfiguration(self, cps):

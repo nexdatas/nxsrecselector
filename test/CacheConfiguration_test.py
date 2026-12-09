@@ -93,6 +93,7 @@ class FakeSelector(object):
             "ComponentSelection": "{}",
             "ComponentPreselection": "{}",
             "DataSourceSelection": "{}",
+            "ConfigVariables": "{}",
         }
 
     def __getitem__(self, key):
@@ -129,6 +130,8 @@ class CacheSettings(Settings):
         # Settings.__init__ requires a door and a macro server
         self.cacheConfiguration = True
         self._Settings__cached = {}
+        self._Settings__validated = None
+        self._Settings__cachedSources = {}
         self._streams = StreamSet(None)
         self._Settings__selector = FakeSelector(config)
         self._Settings__profileManager = FakeProfileManager(
@@ -350,6 +353,64 @@ class CacheConfigurationTest(unittest.TestCase):
         self.assertEqual(st.selectedDataSources(), ["ct01"])
         self.assertEqual(st.selectedDataSources(), ["ct01"])
         self.assertEqual(pm.calls, 2)
+
+    def describe(self, st):
+        """ counts the descriptions made by the Describer """
+        import nxsrecconfig.Settings as settings
+        counter = {"calls": 0}
+
+        class Describer(object):
+            def __init__(self, config):
+                pass
+
+            def components(self, cps, *args):
+                counter["calls"] += 1
+                return [{"cpname": cp} for cp in cps]
+
+        original = settings.Describer
+        settings.Describer = Describer
+        self.addCleanup(setattr, settings, "Describer", original)
+        return counter
+
+    def test_component_sources_of_validated_cache(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        st.createWriterConfiguration([])
+        counter = self.describe(st)
+        # a scan validates the cache component, then describes it
+        for _ in range(3):
+            self.assertEqual(st.cacheComponent, self.cpnm)
+            st.componentSources([self.cpnm])
+        self.assertEqual(counter["calls"], 1)
+
+    def test_component_sources_without_validation(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        st.createWriterConfiguration([])
+        counter = self.describe(st)
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        st.componentSources([self.cpnm])
+        # e.g. a client asking without a validation of the cache component
+        st.componentSources([self.cpnm])
+        st.componentSources([self.cpnm])
+        self.assertEqual(counter["calls"], 3)
+
+    def test_component_sources_after_change(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        st.createWriterConfiguration([])
+        counter = self.describe(st)
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        st.componentSources([self.cpnm])
+        # a changed component invalidates the cache and its description
+        self.cs.xmlstring = "<definition><group name='new'/></definition>"
+        self.cs.storeComponent("slit1")
+        st.createWriterConfiguration([])
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        st.componentSources([self.cpnm])
+        self.assertEqual(counter["calls"], 2)
+        # other variables of the configuration are described again
+        st._Settings__selector.profile["ConfigVariables"] = '{"a": 1}'
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        st.componentSources([self.cpnm])
+        self.assertEqual(counter["calls"], 3)
 
 
 if __name__ == '__main__':
