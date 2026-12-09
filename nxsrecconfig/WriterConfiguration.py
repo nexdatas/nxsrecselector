@@ -195,6 +195,10 @@ class WriterConfiguration(object):
 
     """ NXSDataWriter configuration of a selector profile and scan """
 
+    #: (:obj:`str`) name of a dynamic component which is not created,
+    #:     i.e. not found by removeDynamicComponent of older recorders
+    NO_DYNAMIC_COMPONENT = "__dynamic_component__unused__"
+
     def __init__(self, selector, conf=None, variables=None, log=None,
                  getalias=None, moveables=None, oddmntgrp=False,
                  cacheprefix="__configuration_",
@@ -250,6 +254,8 @@ class WriterConfiguration(object):
         self.cacheprefix = cacheprefix
         #: (:obj:`str`) dynamic component name
         self.dynamicCP = dynamiccp
+        #: (:obj:`bool`) the dynamic component was created
+        self.dynamicCreated = False
         #: (:obj:`bool`) store value references of channels to HDF5
         #:     frames as virtual datasets
         self.valuerefvds = valuerefvds
@@ -498,6 +504,18 @@ class WriterConfiguration(object):
             'createDynamicComponent:  channel STEP datasources: %s' % jddict)
         self.log.debug(
             'createDynamicComponent:  INIT datasources: %s' % jkeys)
+        if not tdss and not lddict and not keys and nexuscomponents:
+            # an empty dynamic component adds nothing to the configuration,
+            # so it is neither stored in the configuration server nor removed.
+            # It is kept without other components, i.e. the component list
+            # of createWriterConfiguration must not be empty
+            self.log.debug('createDynamicComponent:  nothing to add')
+            self.dynamicCP = self.NO_DYNAMIC_COMPONENT
+            self.dynamicCreated = False
+            return None
+        # the component may be stored even if the command fails, e.g. after
+        # a timeout, and removing a missing component does nothing
+        self.dynamicCreated = True
         self.dynamicCP = self.command(
             "createDynamicComponent", [jdss, jddict, jkeys])
         return self.dynamicCP
@@ -630,8 +648,10 @@ class WriterConfiguration(object):
         return dtype
 
     def removeDynamicComponent(self):
-        """ removes the dynamic component
+        """ removes the dynamic component if it was created
         """
+        if not self.dynamicCreated:
+            return
         self.command("removeDynamicComponent", str(self.dynamicCP))
 
     def availableComponents(self):
@@ -864,9 +884,10 @@ class WriterConfiguration(object):
             userdata.update(udata)
         ids = list((set(ids or []) - set(cachedss)) |
                    set(self.moveableDataSources))
-        self.createDynamicComponent(
-            envRec, dsNotFound if dyncp else [], ids, udata, nexuscomponents)
-        nexuscomponents.append(str(self.dynamicCP))
+        if self.createDynamicComponent(
+                envRec, dsNotFound if dyncp else [], ids, udata,
+                nexuscomponents):
+            nexuscomponents.append(str(self.dynamicCP))
         if cfm:
             self.log.info("Sardana Components %s" % cpReq.keys())
             nexuscomponents.extend(cpReq.keys())
