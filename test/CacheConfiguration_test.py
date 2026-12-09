@@ -412,6 +412,34 @@ class CacheConfigurationTest(unittest.TestCase):
         st.componentSources([self.cpnm])
         self.assertEqual(counter["calls"], 3)
 
+    def test_component_sources_after_failed_validation(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        st.createWriterConfiguration([])
+        counter = self.describe(st)
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        st.componentSources([self.cpnm])
+        # a validation which is not used, e.g. by a client reading the cache
+        # component, followed by a failed validation
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        st.selected = ["slit2"]
+        self.assertEqual(st.cacheComponent, "")
+        st.selected = ["slit1"]
+        st.componentSources([self.cpnm])
+        self.assertEqual(counter["calls"], 2)
+
+    def test_component_sources_changed_after_validation(self):
+        st = CacheSettings(self.cs, ["slit1"])
+        st.createWriterConfiguration([])
+        counter = self.describe(st)
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        st.componentSources([self.cpnm])
+        self.assertEqual(st.cacheComponent, self.cpnm)
+        # a component changes between the validation and its use
+        self.cs.xmlstring = "<definition><group name='new'/></definition>"
+        self.cs.storeComponent("slit1")
+        st.componentSources([self.cpnm])
+        self.assertEqual(counter["calls"], 2)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -335,6 +335,38 @@ class WriterConfigurationTest(unittest.TestCase):
         self.assertIn(("removeDynamicComponent", "__dynamic_component__1"),
                       selector.calls)
 
+    def test_dynamic_component_without_other_components(self):
+        # no components, e.g. a missing profile, and nothing to add
+        selector = FakeSelector()
+        wc = WriterConfiguration(
+            selector, self.profile(DynamicComponents=False,
+                                   DataSourcePreselection=json.dumps({})),
+            {}, Log(), getalias=getalias)
+        wc.create(self.env(), {})
+        # the component list of createWriterConfiguration is not empty
+        self.assertTrue(wc.dynamicCreated)
+        created = [c[1] for c in selector.calls
+                   if c[0] == "createWriterConfiguration"][0]
+        self.assertEqual(created, ["__dynamic_component__1"])
+
+    def test_failing_dynamic_component_is_removed(self):
+        class Failing(FakeSelector):
+            def createDynamicComponent(self, params):
+                self.calls.append(("createDynamicComponent", params))
+                raise Exception("timeout")
+
+        selector = Failing(
+            components=["slit1"], cpsources={"slit1": [source("exp_c01")]})
+        wc = WriterConfiguration(
+            selector, self.profile(), {}, Log(), getalias=getalias)
+        with self.assertRaises(Exception):
+            wc.create(self.env(), {"sample": "water"})
+        # the component may be stored by the configuration server
+        self.assertTrue(wc.dynamicCreated)
+        wc.removeDynamicComponent()
+        self.assertIn("removeDynamicComponent",
+                      [c[0] for c in selector.calls if isinstance(c, tuple)])
+
     def test_dict_channels(self):
         selector = FakeSelector(components=[], cpsources={})
         wc = WriterConfiguration(

@@ -292,6 +292,7 @@ class Settings(object):
         :rtype: :obj:`str`
         """
         cp = ""
+        self.__validated = None
         if self.cacheConfiguration:
             cpnm = self.__cachecpname()
             try:
@@ -1538,10 +1539,17 @@ class Settings(object):
         validated, self.__validated = self.__validated, None
         memokey = None
         if validated and cps and list(cps) == [validated[0]]:
-            memokey = (validated[1], Utils.tostr(self.configVariables))
-            memo = self.__cachedSources.get(validated[0])
-            if memo is not None and memo[0] == memokey:
-                return memo[1]
+            try:
+                # e.g. changed components or selection since the validation
+                current = self.__currentCacheKey()
+            except Exception:
+                current = None
+            if current == validated[1]:
+                memokey = (validated[1], Utils.tostr(self.configVariables))
+            if memokey is not None:
+                memo = self.__cachedSources.get(validated[0])
+                if memo is not None and memo[0] == memokey:
+                    return memo[1]
         nexusconfig_device = self.__selector.setConfigInstance()
         describer = Describer(nexusconfig_device)
         if cps:

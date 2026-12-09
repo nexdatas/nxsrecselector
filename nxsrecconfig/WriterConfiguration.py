@@ -504,16 +504,20 @@ class WriterConfiguration(object):
             'createDynamicComponent:  channel STEP datasources: %s' % jddict)
         self.log.debug(
             'createDynamicComponent:  INIT datasources: %s' % jkeys)
-        if not tdss and not lddict and not keys:
+        if not tdss and not lddict and not keys and nexuscomponents:
             # an empty dynamic component adds nothing to the configuration,
-            # so it is neither stored in the configuration server nor removed
+            # so it is neither stored in the configuration server nor removed.
+            # It is kept without other components, i.e. the component list
+            # of createWriterConfiguration must not be empty
             self.log.debug('createDynamicComponent:  nothing to add')
             self.dynamicCP = self.NO_DYNAMIC_COMPONENT
             self.dynamicCreated = False
             return None
+        # the component may be stored even if the command fails, e.g. after
+        # a timeout, and removing a missing component does nothing
+        self.dynamicCreated = True
         self.dynamicCP = self.command(
             "createDynamicComponent", [jdss, jddict, jkeys])
-        self.dynamicCreated = True
         return self.dynamicCP
 
     def __channelProperties(self):
