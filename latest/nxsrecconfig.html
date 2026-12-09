@@ -5,10 +5,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>nxsrecconfig package &#8212; nxsrecconfig 4.20.0 documentation</title>
+    <title>nxsrecconfig package &#8212; nxsrecconfig 4.20.2 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="_static/documentation_options.js?v=a5b539c6"></script>
+    <script src="_static/documentation_options.js?v=363537b5"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="genindex.html" />
@@ -1012,6 +1012,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.STRING_DTYPES"><code class="docutils literal notranslate"><span class="pre">STRING_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.TANGO_DTYPES"><code class="docutils literal notranslate"><span class="pre">TANGO_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration</span></code></a><ul>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.NO_DYNAMIC_COMPONENT"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.NO_DYNAMIC_COMPONENT</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.aliases"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.aliases</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.availableComponents"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.availableComponents()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.availableComps"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.availableComps</span></code></a></li>
@@ -1024,6 +1025,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.createDynamicComponent"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.createDynamicComponent()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.deviceAliases"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.deviceAliases</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicCP"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.dynamicCP</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicCreated"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.dynamicCreated</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicDataSources"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.dynamicDataSources</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.getalias"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.getalias</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.log"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.log</span></code></a></li>
@@ -2010,6 +2012,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.STRING_DTYPES"><code class="docutils literal notranslate"><span class="pre">STRING_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.TANGO_DTYPES"><code class="docutils literal notranslate"><span class="pre">TANGO_DTYPES</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration</span></code></a><ul>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.NO_DYNAMIC_COMPONENT"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.NO_DYNAMIC_COMPONENT</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.aliases"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.aliases</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.availableComponents"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.availableComponents()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.availableComps"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.availableComps</span></code></a></li>
@@ -2022,6 +2025,7 @@
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.createDynamicComponent"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.createDynamicComponent()</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.deviceAliases"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.deviceAliases</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicCP"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.dynamicCP</span></code></a></li>
+<li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicCreated"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.dynamicCreated</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicDataSources"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.dynamicDataSources</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.getalias"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.getalias</span></code></a></li>
 <li><a class="reference internal" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.log"><code class="docutils literal notranslate"><span class="pre">WriterConfiguration.log</span></code></a></li>
@@ -2058,6 +2062,8 @@
       <li><a class="reference external" href="index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="index/../../v4.20.2/index.html">v4.20.2</a></li>
+      <li><a class="reference external" href="index/../../v4.20.1/index.html">v4.20.1</a></li>
       <li><a class="reference external" href="index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="index/../../v4.18.0/index.html">v4.18.0</a></li>
@@ -10961,6 +10967,8 @@ e.g. <code class="docutils literal notranslate"><span class="pre">2.28.0.XCS.123
 <dt class="sig sig-object py" id="nxsrecconfig.Settings.Settings.selectedDataSources">
 <span class="sig-name descname"><span class="pre">selectedDataSources</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/Settings.html#Settings.selectedDataSources"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.Settings.Settings.selectedDataSources" title="Link to this definition">¶</a></dt>
 <dd><p>provides selected datasources</p>
+<p>With the cache configuration the datasources are cached until
+the selection or the configuration server revision changes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>list of available selected datasources</p>
@@ -12128,6 +12136,13 @@ the virtual datasets.</p></li>
 </dd>
 </dl>
 <dl class="py attribute">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration.NO_DYNAMIC_COMPONENT">
+<span class="sig-name descname"><span class="pre">NO_DYNAMIC_COMPONENT</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'__dynamic_component__unused__'</span></em><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.NO_DYNAMIC_COMPONENT" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) name of a dynamic component which is not created,
+i.e. not found by removeDynamicComponent of older recorders</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration.aliases">
 <span class="sig-name descname"><span class="pre">aliases</span></span><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.aliases" title="Link to this definition">¶</a></dt>
 <dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#list" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>&gt;) ordered channel aliases</p>
@@ -12278,6 +12293,12 @@ the virtual datasets.</p></li>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicCreated">
+<span class="sig-name descname"><span class="pre">dynamicCreated</span></span><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicCreated" title="Link to this definition">¶</a></dt>
+<dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/functions.html#bool" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>) the dynamic component was created</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicDataSources">
 <span class="sig-name descname"><span class="pre">dynamicDataSources</span></span><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.dynamicDataSources" title="Link to this definition">¶</a></dt>
 <dd><p>(<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#dict" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dict</span></code></a> &lt;<a class="reference external" href="https://docs.python.org/3.5/library/stdtypes.html#str" title="(in Python v3.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>, <cite>None</cite>&gt;) dynamic datasources</p>
@@ -12316,7 +12337,7 @@ the virtual datasets.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="nxsrecconfig.WriterConfiguration.WriterConfiguration.removeDynamicComponent">
 <span class="sig-name descname"><span class="pre">removeDynamicComponent</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/nxsrecconfig/WriterConfiguration.html#WriterConfiguration.removeDynamicComponent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nxsrecconfig.WriterConfiguration.WriterConfiguration.removeDynamicComponent" title="Link to this definition">¶</a></dt>
-<dd><p>removes the dynamic component</p>
+<dd><p>removes the dynamic component if it was created</p>
 </dd></dl>
 
 <dl class="py method">

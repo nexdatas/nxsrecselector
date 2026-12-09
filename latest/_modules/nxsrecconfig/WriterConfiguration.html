@@ -4,10 +4,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.20.0 documentation</title>
+    <title>nxsrecconfig.WriterConfiguration &#8212; nxsrecconfig 4.20.2 documentation</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="../../_static/bootstrap-sphinx.css?v=4468db6d" />
-    <script src="../../_static/documentation_options.js?v=a5b539c6"></script>
+    <script src="../../_static/documentation_options.js?v=363537b5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
@@ -126,6 +126,8 @@
       <li><a class="reference external" href="../../index/../../latest/index.html">v:latest</a></li>
       <li><a class="reference external" href="../../index/../../stable/index.html">v:stable</a></li>
       
+      <li><a class="reference external" href="../../index/../../v4.20.2/index.html">v4.20.2</a></li>
+      <li><a class="reference external" href="../../index/../../v4.20.1/index.html">v4.20.1</a></li>
       <li><a class="reference external" href="../../index/../../v4.20.0/index.html">v4.20.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.19.0/index.html">v4.19.0</a></li>
       <li><a class="reference external" href="../../index/../../v4.18.0/index.html">v4.18.0</a></li>
@@ -360,6 +362,10 @@
 
 <span class="w">    </span><span class="sd">&quot;&quot;&quot; NXSDataWriter configuration of a selector profile and scan &quot;&quot;&quot;</span>
 
+    <span class="c1">#: (:obj:`str`) name of a dynamic component which is not created,</span>
+    <span class="c1">#:     i.e. not found by removeDynamicComponent of older recorders</span>
+    <span class="n">NO_DYNAMIC_COMPONENT</span> <span class="o">=</span> <span class="s2">&quot;__dynamic_component__unused__&quot;</span>
+
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">selector</span><span class="p">,</span> <span class="n">conf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">variables</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                  <span class="n">getalias</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">moveables</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">oddmntgrp</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                  <span class="n">cacheprefix</span><span class="o">=</span><span class="s2">&quot;__configuration_&quot;</span><span class="p">,</span>
@@ -415,6 +421,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">cacheprefix</span> <span class="o">=</span> <span class="n">cacheprefix</span>
         <span class="c1">#: (:obj:`str`) dynamic component name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span> <span class="o">=</span> <span class="n">dynamiccp</span>
+        <span class="c1">#: (:obj:`bool`) the dynamic component was created</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCreated</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="c1">#: (:obj:`bool`) store value references of channels to HDF5</span>
         <span class="c1">#:     frames as virtual datasets</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">valuerefvds</span> <span class="o">=</span> <span class="n">valuerefvds</span>
@@ -683,6 +691,18 @@
             <span class="s1">&#39;createDynamicComponent:  channel STEP datasources: </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="n">jddict</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
             <span class="s1">&#39;createDynamicComponent:  INIT datasources: </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="n">jkeys</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">tdss</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">lddict</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">keys</span> <span class="ow">and</span> <span class="n">nexuscomponents</span><span class="p">:</span>
+            <span class="c1"># an empty dynamic component adds nothing to the configuration,</span>
+            <span class="c1"># so it is neither stored in the configuration server nor removed.</span>
+            <span class="c1"># It is kept without other components, i.e. the component list</span>
+            <span class="c1"># of createWriterConfiguration must not be empty</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">&#39;createDynamicComponent:  nothing to add&#39;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">NO_DYNAMIC_COMPONENT</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCreated</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="c1"># the component may be stored even if the command fails, e.g. after</span>
+        <span class="c1"># a timeout, and removing a missing component does nothing</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCreated</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">command</span><span class="p">(</span>
             <span class="s2">&quot;createDynamicComponent&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">jdss</span><span class="p">,</span> <span class="n">jddict</span><span class="p">,</span> <span class="n">jkeys</span><span class="p">])</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span></div>
@@ -818,8 +838,10 @@
 <div class="viewcode-block" id="WriterConfiguration.removeDynamicComponent">
 <a class="viewcode-back" href="../../nxsrecconfig.html#nxsrecconfig.WriterConfiguration.WriterConfiguration.removeDynamicComponent">[docs]</a>
     <span class="k">def</span> <span class="nf">removeDynamicComponent</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot; removes the dynamic component</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot; removes the dynamic component if it was created</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamicCreated</span><span class="p">:</span>
+            <span class="k">return</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">command</span><span class="p">(</span><span class="s2">&quot;removeDynamicComponent&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span><span class="p">))</span></div>
 
 
@@ -1061,9 +1083,10 @@
             <span class="n">userdata</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">udata</span><span class="p">)</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="nb">list</span><span class="p">((</span><span class="nb">set</span><span class="p">(</span><span class="n">ids</span> <span class="ow">or</span> <span class="p">[])</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">cachedss</span><span class="p">))</span> <span class="o">|</span>
                    <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">moveableDataSources</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">createDynamicComponent</span><span class="p">(</span>
-            <span class="n">envRec</span><span class="p">,</span> <span class="n">dsNotFound</span> <span class="k">if</span> <span class="n">dyncp</span> <span class="k">else</span> <span class="p">[],</span> <span class="n">ids</span><span class="p">,</span> <span class="n">udata</span><span class="p">,</span> <span class="n">nexuscomponents</span><span class="p">)</span>
-        <span class="n">nexuscomponents</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">createDynamicComponent</span><span class="p">(</span>
+                <span class="n">envRec</span><span class="p">,</span> <span class="n">dsNotFound</span> <span class="k">if</span> <span class="n">dyncp</span> <span class="k">else</span> <span class="p">[],</span> <span class="n">ids</span><span class="p">,</span> <span class="n">udata</span><span class="p">,</span>
+                <span class="n">nexuscomponents</span><span class="p">):</span>
+            <span class="n">nexuscomponents</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dynamicCP</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">cfm</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Sardana Components </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">cpReq</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
             <span class="n">nexuscomponents</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">cpReq</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
