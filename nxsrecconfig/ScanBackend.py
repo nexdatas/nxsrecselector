@@ -450,7 +450,10 @@ class ScanBackend(object):
         params = ["ScanDir",
                   "ScanFile",
                   "ScanID",
-                  "NeXusSelectorDevice"]
+                  "NeXusSelectorDevice",
+                  # the NeXus options of the sardana Blissdata publisher
+                  "NexusWriterOpts",
+                  "BlissdataH5Map"]
         return dict((var, env[var]) for var in params if var in env.keys())
 
     @classmethod

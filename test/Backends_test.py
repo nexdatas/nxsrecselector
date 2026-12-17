@@ -98,7 +98,8 @@ def ref_setSelectorEnv(dc, data, cmddata=None):
 
 
 def ref_getScanEnv(dc):
-    params = ["ScanDir", "ScanFile", "ScanID", "NeXusSelectorDevice"]
+    params = ["ScanDir", "ScanFile", "ScanID", "NeXusSelectorDevice",
+              "NexusWriterOpts", "BlissdataH5Map"]
     res = {}
     if 'new' in dc.keys():
         for var in params:
@@ -256,10 +257,13 @@ class ScanBackendTest(unittest.TestCase):
         rnd = random.Random(54321)
         sb = ScanBackend()
         params = ["ScanDir", "ScanFile", "ScanID", "NeXusSelectorDevice",
+                  "NexusWriterOpts", "BlissdataH5Map",
                   "ActiveMntGrp", "Other"]
         for _ in range(300):
             new = dict((p, rnd.choice([rnd.randint(0, 99), "f_%05d.nxs",
-                                       ["a.nxs", "b.fio"], "/tmp"]))
+                                       ["a.nxs", "b.fio"], "/tmp",
+                                       {"nx_save": True,
+                                        "nx_scan_file": "a.nxs"}]))
                        for p in rnd.sample(params, rnd.randint(0, 6)))
             self.assertEqual(json.dumps(sb._readScanEnv(new)),
                              ref_getScanEnv({'new': new}))
@@ -464,6 +468,15 @@ class SelectorNullBackendTest(unittest.TestCase):
         selector.setScanEnvVariables(json.dumps({"ScanID": 7}))
         self.assertEqual(
             json.loads(selector.getScanEnvVariables()), {"ScanID": 7})
+
+        # the NeXus options of the sardana Blissdata publisher
+        opts = {"nx_save": True, "nx_single_file": False,
+                "nx_scan_file": "scan.nxs"}
+        selector.setScanEnvVariables(json.dumps(
+            {"NexusWriterOpts": opts, "BlissdataH5Map": "nxs"}))
+        self.assertEqual(
+            json.loads(selector.getScanEnvVariables()),
+            {"ScanID": 7, "NexusWriterOpts": opts, "BlissdataH5Map": "nxs"})
 
 
 class MntGrpRuntimeKeysTest(unittest.TestCase):
