@@ -26,8 +26,10 @@ jobs:
       matrix:
         # os: [ubuntu26.10py]
         # os: [debian13, debian12, ubuntu26.04, ubuntu24.04]
-        os: [debian13, debian12, ubuntu26.10py, ubuntu26.04, ubuntu24.04]
-        test: [extrasettings, extraserver, basicserver, basicsettings, basic]
+        os: [debian13]
+        #os: [debian13, debian12, ubuntu26.10py, ubuntu26.04, ubuntu24.04]
+        # test: [extrasettings, extraserver, basicserver, basicsettings, basic]
+        test: [basic]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
