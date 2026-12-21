@@ -153,7 +153,7 @@ class TestServerSetUp(object):
     # dumps the TestServer processes still running, for crash diagnostics
     def dumpps(self):
         with subprocess.Popen(
-                "ps -ef | grep 'TestServer.py %s' | grep -v grep" %
+                "ps -efww | grep 'TestServer.py %s' | grep -v grep" %
                 self.instance,
                 stdout=subprocess.PIPE, shell=True) as proc:
             out = proc.stdout.read().decode('utf8', errors='replace')
@@ -172,7 +172,7 @@ class TestServerSetUp(object):
     # stops server
     def stop(self):
         with subprocess.Popen(
-                "ps -ef | grep 'TestServer.py %s' | grep -v grep" %
+                "ps -efww | grep 'TestServer.py %s' | grep -v grep" %
                 self.instance,
                 stdout=subprocess.PIPE, shell=True) as proc:
 
@@ -321,7 +321,7 @@ class MultiTestServerSetUp(object):
     # dumps the TestServer processes still running, for crash diagnostics
     def dumpps(self):
         with subprocess.Popen(
-                "ps -ef | grep 'TestServer.py %s' | grep -v grep" %
+                "ps -efww | grep 'TestServer.py %s' | grep -v grep" %
                 self.instance,
                 stdout=subprocess.PIPE, shell=True) as proc:
             out = proc.stdout.read().decode('utf8', errors='replace')
@@ -340,7 +340,7 @@ class MultiTestServerSetUp(object):
     # stops server
     def stop(self):
         with subprocess.Popen(
-                "ps -ef | grep 'TestServer.py %s' | grep -v grep" %
+                "ps -efww | grep 'TestServer.py %s' | grep -v grep" %
                 self.instance,
                 stdout=subprocess.PIPE, shell=True) as proc:
 

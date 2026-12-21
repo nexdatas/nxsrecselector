@@ -3821,7 +3821,7 @@ class BasicSettingsTest(Settings_test.SettingsTest):
                                    {'PoolNames': self._pool.dp.name()})
 
             result = subprocess.run(
-                "ps -ef | grep '[T]estServer'",
+                "ps -efww | grep '[T]estServer'",
                 shell=True, capture_output=True, text=True)
             print("TESTSERVER STARTE:\n", result.stdout)
             self._ms.dps[list(self._ms.ms.keys())[0]].Init()
@@ -3876,7 +3876,7 @@ class BasicSettingsTest(Settings_test.SettingsTest):
             res = self.value(rs, "ComponentPreselection")
             resd = self.value(rs, "DataSourcePreselection")
             result = subprocess.run(
-                "ps -ef | grep '[T]estServer'",
+                "ps -efww | grep '[T]estServer'",
                 shell=True, capture_output=True, text=True)
             print("TESTSERVER ALIVE:\n", result.stdout)
             self.myAssertDict(json.loads(res), {
@@ -7664,7 +7664,7 @@ class BasicSettingsTest(Settings_test.SettingsTest):
             self._ms.dps[list(self._ms.ms.keys())[0]].Init()
 
             result = subprocess.run(
-                "ps -ef | grep '[T]estServer'",
+                "ps -efww | grep '[T]estServer'",
                 shell=True, capture_output=True, text=True)
             print("TESTSERVER STARTE:\n", result.stdout)
             # channelerrors = []
@@ -7717,7 +7717,7 @@ class BasicSettingsTest(Settings_test.SettingsTest):
                 set(json.loads(pds)))
 
             result = subprocess.run(
-                "ps -ef | grep '[T]estServer'",
+                "ps -efww | grep '[T]estServer'",
                 shell=True, capture_output=True, text=True)
             print("TESTSERVER ALIVE:\n", result.stdout)
             self.myAssertDict(json.loads(res), {
