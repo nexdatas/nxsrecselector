@@ -72,6 +72,7 @@ import BlissScanMeta_test
 import BlissBackend_test
 import SettingsModes_test
 import NXSRecSelectorModes_test
+import CacheConfiguration_test
 
 # list of available databases
 DB_AVAILABLE = []
@@ -171,6 +172,9 @@ def main():
         unittest.defaultTestLoader.loadTestsFromModule(MacroServerPools2_test))
     basicsuite.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(DynamicComponent_test))
+    basicsuite.addTests(
+        unittest.defaultTestLoader.loadTestsFromModule(
+            CacheConfiguration_test))
 
     profilesuite.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(ProfileManager_test))
