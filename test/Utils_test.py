@@ -2158,7 +2158,7 @@ class UtilsTest(unittest.TestCase):
             except Exception as e:
                 print(e)
                 result = subprocess.run(
-                    "ps -ef | grep '[T]estServer'",
+                    "ps -efww | grep '[T]estServer'",
                     shell=True, capture_output=True, text=True)
                 print("TESTSERVER ALIVE:\n", result.stdout)
 

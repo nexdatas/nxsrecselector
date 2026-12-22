@@ -129,7 +129,7 @@ class TestPoolSetUp(object):
     # stops server
     def stop(self):
         with subprocess.Popen(
-                "ps -ef | grep 'TestPool.py %s' | grep -v grep" %
+                "ps -efww | grep 'TestPool.py %s' | grep -v grep" %
                 self.instance,
                 stdout=subprocess.PIPE, shell=True) as proc:
 

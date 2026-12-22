@@ -1,3 +1,6 @@
+2026-12-21 Jan Kotanski <jankotan@gmail.com>
+	* find the test servers to kill with unlimited ps width (ps -efww): with COLUMNS set, e.g. by readline in pytest, ps -ef cut the command lines at 80 characters, so that the servers were not found and left running
+
 2026-12-16 Jan Kotanski <jankotan@gmail.com>
 	* provide NexusWriterOpts and BlissdataH5Map, i.e. the NeXus options of the sardana Blissdata publisher, in ScanEnvVariables, so that SetScanEnvVariables can update them, e.g. from nxselector (#261)
 	* tagged as v4.21.0
