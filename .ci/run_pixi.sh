@@ -22,7 +22,13 @@ docker exec  --user root ndts /usr/bin/mysql -e 'FLUSH PRIVILEGES'
 
 echo "run nxsrecselector tests"
 docker exec  ndts /bin/bash -c 'source .sh.sh ;  echo "export MYTANGO_PREFIX=$CONDA_PREFIX/bin" > /home/tango/.env ;   python -m pip install . -vv --no-deps --no-build-isolation'
-cmd="source .sh.sh ;  python test $1"
+# the test files of the group
+. "$(dirname "$0")/testgroups.sh"
+TESTS=$(testfiles "$1") || exit 2
+# pytest.main with os._exit: the exit status of pytest without the exit
+# handlers of the process, e.g. of pytango 10.0.2 with python 3.14, whose
+# C++ static destructor crashes after the interpreter finalization
+cmd="source .sh.sh ;  python -X faulthandler -c 'import os, sys, pytest; r = pytest.main(sys.argv[1:]); sys.stdout.flush(); sys.stderr.flush(); os._exit(int(r))' -v -p no:cacheprovider $(echo $TESTS)"
 echo $cmd
 docker exec  ndts /bin/bash -c "$cmd"
 

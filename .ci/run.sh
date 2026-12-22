@@ -1,33 +1,9 @@
 #!/usr/bin/env bash
 
 echo "run python3-nxsrecselector $1"
-# the test files of the suite groups of test/main.py, i.e. the CI jobs
-case "$1" in
-    basic)
-	FILES="Selection Selector2 Selector TangoDSItem CheckerItem DSItem ExDSItem
-	       ExDSDict Describer Utils StreamSet Backends WriterConfiguration
-	       TangoHosts BlissScanMeta BlissBackend Converter ConverterXtoY
-	       Converter1to2 Converter2to1 Converter3to2 Converter2to3 CheckerThread
-	       MacroServerPools MacroServerPools2 DynamicComponent CacheConfiguration
-	       ProfileManager ProfileManager2 ProfileManager3" ;;
-    basicsettings)
-	FILES="BasicSettings BasicSettings2 BasicSettings3 SettingsModes" ;;
-    basicserver)
-	FILES="BasicNXSRecSelector BasicNXSRecSelector2 BasicNXSRecSelector3
-	       NXSRecSelectorModes" ;;
-    extrasettings)
-	FILES="ExtraSettings ExtraSettings2 ExtraSettings3" ;;
-    extraserver)
-	FILES="ExtraNXSRecSelector ExtraNXSRecSelector2 ExtraNXSRecSelector3" ;;
-    all|"")
-	FILES="" ;;
-    *)
-	echo "unknown test group: $1" ; exit 2 ;;
-esac
-TESTS="test"
-if [ -n "$FILES" ]; then
-    TESTS=$(for f in $FILES; do echo "test/${f}_test.py"; done)
-fi
+# the test files of the group
+. "$(dirname "$0")/testgroups.sh"
+TESTS=$(testfiles "$1") || exit 2
 
 # coverage only with pytest-cov, e.g. not in ubuntu26.10py
 COV=""
