@@ -82,16 +82,31 @@ class ClientSourceTest(unittest.TestCase):
             Utils.getClients(self.datasource(xml)),
             ["haspp08mono:10000/expchan/tangoattributectctrl/35/Value"])
 
-    def test_sourceForms(self):
-        forms = Utils.sourceForms(
-            "tango://haspp08mono.desy.de:10000/motor/omsvme58_exp/4/Position")
-        self.assertEqual(forms, {
-            "haspp08mono.desy.de:10000/motor/omsvme58_exp/4/position",
-            "haspp08mono:10000/motor/omsvme58_exp/4/position",
-            "motor/omsvme58_exp/4/position"})
-        self.assertEqual(Utils.sourceForms("motor/omsvme58_exp/4/position"),
-                         {"motor/omsvme58_exp/4/position"})
-        self.assertEqual(Utils.sourceForms(None), set())
+    def test_sourceMatch(self):
+        match = Utils.sourceMatch
+        pool = "expchan/ctctrl/35/value"
+        # case, tango://, short and full host name
+        self.assertTrue(match("tango://haspp08mono.desy.de:10000/" + pool,
+                              "haspp08mono:10000/expchan/ctctrl/35/Value"))
+        self.assertTrue(match("haspp08mono:10000/" + pool,
+                              "haspp08mono.desy.de:10000/" + pool))
+        # a source without host: the default tango host
+        self.assertTrue(match("haspp08mono:10000/" + pool, pool))
+        self.assertTrue(match(pool, "tango://" + pool.upper()))
+        # other hosts, domains, ports, IP addresses
+        self.assertFalse(match("hosta:10000/" + pool, "hostb:10000/" + pool))
+        self.assertFalse(match("hosta.desy.de:10000/" + pool,
+                               "hosta.other.org:10000/" + pool))
+        self.assertFalse(match("hosta:10000/" + pool, "hosta:10001/" + pool))
+        self.assertFalse(match("131.169.1.2:10000/" + pool,
+                               "131.170.5.5:10000/" + pool))
+        self.assertTrue(match("131.169.1.2:10000/" + pool,
+                              "131.169.1.2:10000/" + pool))
+        # other devices or attributes
+        self.assertFalse(match("hosta:10000/" + pool,
+                               "hosta:10000/expchan/ctctrl/36/value"))
+        self.assertFalse(match(None, pool))
+        self.assertFalse(match("", ""))
 
     def test_DSItem(self):
         item = DSItem("temp_ap", "TANGO", "rec", clients=["a/b/c/d"])
@@ -157,6 +172,95 @@ class ClientSourceTest(unittest.TestCase):
         self.assertEqual(
             self.knownSources(tangods, {"temp_ap": TEMP_AP, "sl1h": sl1h}),
             {source: "sl1h"})
+
+    TEMP_AP_1 = (
+        "<?xml version='1.0' encoding='utf8'?><definition>"
+        "<datasource type='TANGO' name='temp_ap_1'>"
+        "<device name='expchan/tangoattributectctrl/35' member='attribute' "
+        "hostname='haspp08mono.desy.de' port='10000' group='__CLIENT__'/>"
+        "<record name='value'/>"
+        "</datasource></definition>")
+    CHANNEL = "tango://haspp08mono.desy.de:10000/expchan/" \
+        "tangoattributectctrl/35/value"
+
+    def test_selected_client_before_old_copy(self):
+        # the selected datasource with the client, not an older copy
+        tangods = [["temp_ap", "temp_ap", self.CHANNEL]]
+        for names in (["temp_ap", "temp_ap_1"], ["temp_ap_1", "temp_ap"]):
+            datasources = {n: {"temp_ap": TEMP_AP,
+                               "temp_ap_1": self.TEMP_AP_1}[n]
+                           for n in names}
+            with self.subTest(order=names):
+                self.assertEqual(
+                    self.knownSources(tangods, datasources, ["temp_ap"]),
+                    {self.CHANNEL: "temp_ap"})
+                # a selected copy with the record wins
+                self.assertEqual(
+                    self.knownSources(tangods, datasources,
+                                      ["temp_ap", "temp_ap_1"]),
+                    {self.CHANNEL: "temp_ap_1"})
+
+    def test_record_before_client(self):
+        # without a selection: the record match in any order
+        tangods = [["temp_ap", "temp_ap", self.CHANNEL]]
+        for names in (["temp_ap", "temp_ap_1"], ["temp_ap_1", "temp_ap"]):
+            datasources = {n: {"temp_ap": TEMP_AP,
+                               "temp_ap_1": self.TEMP_AP_1}[n]
+                           for n in names}
+            with self.subTest(order=names):
+                self.assertEqual(self.knownSources(tangods, datasources),
+                                 {self.CHANNEL: "temp_ap_1"})
+
+    def test_first_of_equal_records(self):
+        # two copies with the same record: the first one
+        copy2 = self.TEMP_AP_1.replace("temp_ap_1", "temp_ap_2")
+        tangods = [["temp_ap", "temp_ap", self.CHANNEL]]
+        self.assertEqual(
+            self.knownSources(tangods, {"temp_ap_1": self.TEMP_AP_1,
+                                        "temp_ap_2": copy2}),
+            {self.CHANNEL: "temp_ap_1"})
+        self.assertEqual(
+            self.knownSources(tangods, {"temp_ap_2": copy2,
+                                        "temp_ap_1": self.TEMP_AP_1}),
+            {self.CHANNEL: "temp_ap_2"})
+
+    def test_record_case(self):
+        source = "haspp08mono:10000/p08/motor/exp.04/position"
+        tangods = [["sl1h", "sl1h", source]]
+        self.assertEqual(self.knownSources(tangods, {"sl1h": SL1H}),
+                         {source: "sl1h"})
+
+    def test_other_tango_host(self):
+        tangods = [["temp_ap", "temp_ap",
+                    "tango://haspp08other:10000/expchan/"
+                    "tangoattributectctrl/35/value"]]
+        self.assertEqual(self.knownSources(tangods, {"temp_ap": TEMP_AP}),
+                         {})
+
+    def test_clients_of_tango_datasources_only(self):
+        pyeval = (
+            "<?xml version='1.0' encoding='utf-8'?><definition>"
+            "<datasource type='PYEVAL' name='calc'>"
+            "<client source='haspp08mono:10000/expchan/"
+            "tangoattributectctrl/35/value'/>"
+            "<result>ds.result = 1</result>"
+            "</datasource></definition>")
+        describer = Describer(FakeConfigServer({"calc": pyeval}))
+        self.assertNotIn("clients",
+                         json.loads(describer.dataSources(["calc"])[0]))
+        tangods = [["temp_ap", "temp_ap", self.CHANNEL]]
+        self.assertEqual(self.knownSources(tangods, {"calc": pyeval}), {})
+
+    def test_several_clients(self):
+        two = TEMP_AP.replace(
+            "</datasource>",
+            "<client source='haspp08mono:10000/expchan/"
+            "tangoattributectctrl/36/value'/></datasource>")
+        ch36 = self.CHANNEL.replace("/35/", "/36/")
+        tangods = [["temp_ap", "temp_ap", self.CHANNEL],
+                   ["temp_b", "temp_b", ch36]]
+        self.assertEqual(self.knownSources(tangods, {"temp_ap": two}),
+                         {self.CHANNEL: "temp_ap", ch36: "temp_ap"})
 
     def test_addKnownSources_record(self):
         # the record of the device itself still matches

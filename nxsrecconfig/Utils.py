@@ -199,27 +199,70 @@ class Utils(object):
         return clients
 
     @classmethod
-    def sourceForms(cls, source):
-        """ forms of a tango source for comparisons: without 'tango://',
-        in lower case, with the given host, with the short host or
-        without the host
+    def splitSource(cls, source):
+        """ splits a tango source into its host, port and the rest
 
-        :param source: tango source, e.g. host:port/device/attribute
+        :param source: tango source, e.g. tango://host:port/device/attribute
         :type source: :obj:`str`
-        :returns: source forms
-        :rtype: :obj:`set` <:obj:`str`>
+        :returns: host, port (or None, None) and the rest in lower case
+        :rtype: (:obj:`str`, :obj:`str`, :obj:`str`)
         """
         src = (source or "").strip()
         if src.lower().startswith("tango://"):
             src = src[8:]
-        forms = {src.lower()} if src else set()
-        spsource = src.split("/")
-        if len(spsource) > 3 and ":" in spsource[0]:
-            host, port = spsource[0].split(":", 1)
-            rest = "/".join(spsource[1:])
-            forms.add(("%s:%s/%s" % (host.split(".")[0], port, rest)).lower())
-            forms.add(rest.lower())
-        return forms
+        first, sep, rest = src.partition("/")
+        if sep and ":" in first and rest.count("/") >= 2:
+            host, port = first.split(":", 1)
+            return host.lower(), port, rest.lower()
+        return None, None, src.lower()
+
+    @classmethod
+    def sameHost(cls, host1, host2):
+        """ checks whether two host names are the same host: the same name,
+        or a short name and the full name with this short name
+
+        :param host1: host name
+        :type host1: :obj:`str`
+        :param host2: host name
+        :type host2: :obj:`str`
+        :returns: if the same host
+        :rtype: :obj:`bool`
+        """
+        if host1 == host2:
+            return True
+
+        def isip(host):
+            return all(part.isdigit() for part in host.split("."))
+
+        if isip(host1) or isip(host2):
+            return False
+        if "." in host1 and "." in host2:
+            # different domains
+            return False
+        return host1.split(".")[0] == host2.split(".")[0]
+
+    @classmethod
+    def sourceMatch(cls, source1, source2):
+        """ checks whether two tango sources are the same: in any case, with
+        or without 'tango://', on the same tango host or one without host
+
+        :param source1: tango source
+        :type source1: :obj:`str`
+        :param source2: tango source
+        :type source2: :obj:`str`
+        :returns: if the same source
+        :rtype: :obj:`bool`
+        """
+        if not source1 or not source2:
+            return False
+        host1, port1, rest1 = cls.splitSource(source1)
+        host2, port2, rest2 = cls.splitSource(source2)
+        if not rest1 or rest1 != rest2:
+            return False
+        if host1 is None or host2 is None:
+            # a source of the default tango host
+            return True
+        return port1 == port2 and cls.sameHost(host1, host2)
 
     @classmethod
     def getText(cls, node):

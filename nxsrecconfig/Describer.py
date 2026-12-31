@@ -648,5 +648,6 @@ class Describer(object):
                         name = ds.get("name")
                     dstype = ds.get("type")
                     record = Utils.getRecord(ds)
-                    clients = Utils.getClients(ds)
+                    clients = Utils.getClients(ds) \
+                        if dstype == "TANGO" else []
         return DSItem(name, dstype, record, clients=clients)

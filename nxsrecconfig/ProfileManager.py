@@ -1740,38 +1740,41 @@ class ProfileManager(object):
         :rtype: :obj:`dict` <:obj:`str`, :obj:`str`>
         """
         jds = {}
-        found = set()
         if not existing:
             existing = []
+        dss = [json.loads(ds) for ds in sds]
 
-        def clientmatch(js, source, msource):
-            # client sources of the datasource, e.g. of the Sardana pool
-            # element, matching the channel source
-            clients = js.get("clients") or []
-            if not clients:
+        # the channel source compared with sourceMatch: in any case, with
+        # the short or the full host name, or a source without host;
+        # the source without host of __findSources, i.e. msource of a
+        # short host, would match other tango hosts
+        def recordmatch(js, source):
+            # the record of the datasource device
+            return Utils.sourceMatch(source, js["record"])
+
+        def clientmatch(js, source):
+            # a client source of a TANGO datasource, e.g. of the Sardana
+            # pool element reading the same attribute
+            if js.get("dstype") != "TANGO":
                 return False
-            forms = Utils.sourceForms(source) | Utils.sourceForms(msource)
-            return any(forms & Utils.sourceForms(cl) for cl in clients)
+            return any(Utils.sourceMatch(source, cl)
+                       for cl in (js.get("clients") or []))
 
-        for ds in sds:
-            js = json.loads(ds)
-            if js["dsname"] in existing:
-                for _, initsource, source, msource in extangods:
-                    if source == js["record"] or msource == js["record"] \
-                       or clientmatch(js, source, msource):
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["record"]))
-                        break
-        for ds in sds:
-            js = json.loads(ds)
-            if js["dsname"] not in existing and \
-                    js["record"] not in found:
-                for _, initsource, source, msource in extangods:
-                    if source == js["record"] or msource == js["record"] \
-                       or clientmatch(js, source, msource):
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["dsname"]))
-                        break
+        # for each channel the first datasource in the order: selected
+        # with the record, selected with a client source, others with
+        # the record, others with a client source
+        for _, initsource, source, _ in extangods:
+            for selected, match in ((True, recordmatch),
+                                    (True, clientmatch),
+                                    (False, recordmatch),
+                                    (False, clientmatch)):
+                name = next(
+                    (js["dsname"] for js in dss
+                     if (js["dsname"] in existing) == selected and
+                     match(js, source)), None)
+                if name is not None:
+                    jds[initsource] = name
+                    break
         return jds
 
     @classmethod
