@@ -179,6 +179,49 @@ class Utils(object):
         return res
 
     @classmethod
+    def getClients(cls, node):
+        """ provides client sources of a datasource, i.e. of its
+        <client source="..."/> tags, e.g. of the Sardana pool element
+        which reads the same attribute as the datasource device
+
+        :param node: xml DOM node of the datasource
+        :type node: :class:`lxml.etree.Element`
+        :returns: client sources without 'tango://'
+        :rtype: :obj:`list` <:obj:`str`>
+        """
+        clients = []
+        for client in node.findall("client"):
+            source = (client.get("source") or "").strip()
+            if source.lower().startswith("tango://"):
+                source = source[8:]
+            if source and source not in clients:
+                clients.append(source)
+        return clients
+
+    @classmethod
+    def sourceForms(cls, source):
+        """ forms of a tango source for comparisons: without 'tango://',
+        in lower case, with the given host, with the short host or
+        without the host
+
+        :param source: tango source, e.g. host:port/device/attribute
+        :type source: :obj:`str`
+        :returns: source forms
+        :rtype: :obj:`set` <:obj:`str`>
+        """
+        src = (source or "").strip()
+        if src.lower().startswith("tango://"):
+            src = src[8:]
+        forms = {src.lower()} if src else set()
+        spsource = src.split("/")
+        if len(spsource) > 3 and ":" in spsource[0]:
+            host, port = spsource[0].split(":", 1)
+            rest = "/".join(spsource[1:])
+            forms.add(("%s:%s/%s" % (host.split(".")[0], port, rest)).lower())
+            forms.add(rest.lower())
+        return forms
+
+    @classmethod
     def getText(cls, node):
         """ collects text from text child nodes
 

@@ -1743,15 +1743,22 @@ class ProfileManager(object):
         found = set()
         if not existing:
             existing = []
+
+        def clientmatch(js, source, msource):
+            # client sources of the datasource, e.g. of the Sardana pool
+            # element, matching the channel source
+            clients = js.get("clients") or []
+            if not clients:
+                return False
+            forms = Utils.sourceForms(source) | Utils.sourceForms(msource)
+            return any(forms & Utils.sourceForms(cl) for cl in clients)
+
         for ds in sds:
             js = json.loads(ds)
             if js["dsname"] in existing:
                 for _, initsource, source, msource in extangods:
-                    if source == js["record"]:
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["record"]))
-                        break
-                    elif msource == js["record"]:
+                    if source == js["record"] or msource == js["record"] \
+                       or clientmatch(js, source, msource):
                         jds[initsource] = js["dsname"]
                         found.add(Utils.tostr(js["record"]))
                         break
@@ -1760,11 +1767,8 @@ class ProfileManager(object):
             if js["dsname"] not in existing and \
                     js["record"] not in found:
                 for _, initsource, source, msource in extangods:
-                    if source == js["record"]:
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["dsname"]))
-                        break
-                    elif msource == js["record"]:
+                    if source == js["record"] or msource == js["record"] \
+                       or clientmatch(js, source, msource):
                         jds[initsource] = js["dsname"]
                         found.add(Utils.tostr(js["dsname"]))
                         break

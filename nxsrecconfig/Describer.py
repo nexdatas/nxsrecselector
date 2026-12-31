@@ -37,11 +37,11 @@ class DSItem(object):
 
     """ Basic DataSource item
     """
-    __slots__ = 'name', 'dstype', 'record', 'parentobj'
+    __slots__ = 'name', 'dstype', 'record', 'parentobj', 'clients'
 
     #
     def __init__(self, name=None, dstype=None, record=None, dsitem=None,
-                 parentobj=None):
+                 parentobj=None, clients=None):
         """ constructor
 
         :param name: datasource name
@@ -54,6 +54,8 @@ class DSItem(object):
         :type dsitem: :class:`DSItem`
         :param parentobj: datasource parent object
         :type parentobj: :obj:`str`
+        :param clients: client sources, e.g. of Sardana pool elements
+        :type clients: :obj:`list` <:obj:`str`>
         """
         if dsitem:
             #: (:obj:`str`) datasource name
@@ -64,12 +66,15 @@ class DSItem(object):
             self.record = dsitem.record
             #: (:obj:`str`) datasource parentobj
             self.parentobj = dsitem.parentobj
+            #: (:obj:`list` <:obj:`str`>) client sources
+            self.clients = list(getattr(dsitem, "clients", None) or [])
         else:
             self.name = Utils.tostr(name) if name is not None else None
             self.dstype = Utils.tostr(dstype) if dstype is not None else None
             self.record = Utils.tostr(record) if record is not None else None
             self.parentobj = Utils.tostr(parentobj) \
                 if parentobj is not None else None
+            self.clients = [Utils.tostr(cl) for cl in (clients or [])]
 
 
 class ExDSItem(DSItem):
@@ -603,6 +608,8 @@ class Describer(object):
                     elem["dsname"] = ds.name
                     elem["dstype"] = ds.dstype
                     elem["record"] = ds.record
+                    if getattr(ds, "clients", None):
+                        elem["clients"] = list(ds.clients)
                     dslist.append(Utils.tostr(json.dumps(elem)))
         return dslist
 
@@ -618,6 +625,7 @@ class Describer(object):
         """
         dstype = None
         record = None
+        clients = []
         try:
             if not dsxml:
                 dsource = TangoUtils.command(
@@ -640,4 +648,5 @@ class Describer(object):
                         name = ds.get("name")
                     dstype = ds.get("type")
                     record = Utils.getRecord(ds)
-        return DSItem(name, dstype, record)
+                    clients = Utils.getClients(ds)
+        return DSItem(name, dstype, record, clients=clients)
