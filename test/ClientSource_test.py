@@ -413,6 +413,7 @@ class ClientSourceTest(unittest.TestCase):
         pm = ProfileManager.__new__(ProfileManager)
         pm._ProfileManager__configServer = server
         pm._ProfileManager__poolMotorCache = None
+        pm._ProfileManager__lastDescriptions = {}
         self.setSelector(pm, server)
         return pm, server
 
@@ -934,6 +935,94 @@ class ClientSourceTest(unittest.TestCase):
         self.assertFalse(Utils.sourceMatch(
             "tangodb:10001/" + source,
             "tango://haspp08.desy.de:10000/" + source))
+
+    def test_datasource_of_the_name(self):
+        # not a copy or another datasource with the same record
+        own = SL1H.replace("name='sl1h'", "name='exp_mot05'").replace(
+            "p08/motor/exp.04", "motor/omsvme58_exp/5")
+        for other in ("exp_mot05_1", "z"):
+            with self.subTest(other=other):
+                pm, server = self.motorProfileManager(
+                    {"exp_mot05": own,
+                     other: own.replace("'exp_mot05'", "'%s'" % other)})
+                self.preselect(pm, self.MOTORS)
+                self.assertEqual(json.loads(
+                    pm._ProfileManager__selector[
+                        "DataSourcePreselection"]), {"exp_mot05": None})
+                self.assertEqual(pm.poolMotorDataSources(self.MOTORS),
+                                 ["exp_mot05"])
+                self.assertEqual(server.stored, [])
+
+    def test_local_host(self):
+        # localhost of TANGO_HOST and the name of the host in the pool
+        source = "a/b/c/Value"
+        default = [("localhost", 10000)]
+        self.addresses.update({"mypc": "127.0.1.1", "other": "131.169.1.2"})
+        with patch("nxsrecconfig.Utils.socket.gethostname",
+                   return_value="thispc"):
+            for host, same in (("mypc", True), ("thispc.desy.de", True),
+                               ("127.0.0.1", True), ("other", False)):
+                with self.subTest(host=host):
+                    self.assertEqual(Utils.sourceMatch(
+                        "tango://%s:10000/%s" % (host, source), source,
+                        default), same)
+                    self.assertEqual(Utils.sourceMatch(
+                        "%s:10000/%s" % (host, source),
+                        "localhost:10000/" + source), same)
+
+    def test_links_after_failed_description(self):
+        # the datasource cannot be described for a short time
+        sl1h = SL1H.replace(
+            "</datasource>", "<client source='haspp08mono:10000/motor/"
+            "omsvme58_exp/5/position'/></datasource>")
+        pm, server = self.motorProfileManager({"sl1h": sl1h})
+        now = time.time()
+        with patch.dict(os.environ, {"TANGO_HOST": "haspp08mono:10000"}), \
+                patch.object(Utils, "_addresses", {}), \
+                patch.object(Utils, "_dbHosts", []), \
+                patch("nxsrecconfig.ProfileManager.time.time") as tm:
+            tm.return_value = now
+            with patch.object(server, "dataSources",
+                              side_effect=RuntimeError("timeout")):
+                self.assertEqual(pm.poolMotorDataSources(self.MOTORS),
+                                 ["exp_mot05"])
+            tm.return_value = now + 61
+            self.assertEqual(pm.poolMotorDataSources(self.MOTORS), ["sl1h"])
+            self.assertIsNone(pm._ProfileManager__poolMotorCache[2])
+
+    def test_describer_nested_datasource(self):
+        calc = ("<definition><datasource type='PYEVAL' name='calc'>%s"
+                "<result>ds.result = 1</result></datasource></definition>"
+                % TEMP_AP.split("<definition>")[1].split("</definition>")[0])
+        ds, = Describer(FakeConfigServer({"calc": calc})).dataSources(
+            ["calc"])
+        js = json.loads(ds)
+        self.assertEqual((js["dsname"], js["dstype"]), ("calc", "PYEVAL"))
+        self.assertNotIn("clients", js)
+
+    def test_channel_without_tango_attribute(self):
+        # no null in the selection
+        pm, _ = self.profileManager({})
+        dsg, hel = {}, set()
+        conf = {"controllers": {"__tango__": {"channels": {
+            "x": {"name": "x", "source": "a/b/attr", "plot_type": 0}}}}}
+        with patch.object(ProfileManagerModule.logger, "warning") as warning:
+            pm._ProfileManager__readTangoChannels(
+                conf, [["x", "x", "a/b/attr"]], dsg, hel, {}, {})
+        self.assertEqual((dsg, hel), ({}, set()))
+        warning.assert_called_once()
+
+    def test_create_existing_record(self):
+        # an existing datasource with the record: reported
+        settings = Settings.__new__(Settings)
+        settings._streams = MagicMock()
+        pm, server = self.profileManager({"sl1h": SL1H})
+        settings._Settings__profileManager = pm
+        settings.createDataSources(json.dumps(
+            {"mymot": "haspp08mono:10000/p08/motor/exp.04/position"}))
+        self.assertEqual(server.stored, [])
+        self.assertIn("mymot is not created",
+                      settings._streams.warn.call_args[0][0])
 
 
 if __name__ == '__main__':

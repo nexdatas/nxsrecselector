@@ -21,6 +21,7 @@
 
 import json
 import logging
+import time
 
 from .Utils import TangoUtils, PoolUtils, Utils, DEFAULT_UNITS
 from .Describer import Describer
@@ -140,11 +141,12 @@ class ProfileManager(object):
 
         #: (:obj:`tuple`) cache key, i.e. the configuration server with its
         #:    revision, the snapshot and the pool motors, and the datasources
-        #:    of the snapshot and of the pool motors
+        #:    of the pool motors with the time of the next lookup or None
         self.__poolMotorCache = None
 
         #: (:obj:`dict` <:obj:`str`, :obj:`dict`>) descriptions of the
-        #:    datasources of the last createDataSources call
+        #:    datasources of the last createDataSources or knownDataSources
+        #:    call
         self.__lastDescriptions = {}
 
         #: (:obj:`bool`) apply checks for preselected components
@@ -241,7 +243,26 @@ class ProfileManager(object):
                 "ProfileManager::poolMotorDataSources() - the datasources "
                 "of the pool motors cannot be found: %s" % str(e))
             jds = {}
-        return [jds.get(mt[2]) or mt[0] for mt in motors]
+        return [jds.get((mt[0], mt[2])) or mt[0] for mt in motors]
+
+    def __sourceName(self, ds, jds):
+        """ provides the datasource name of a source: the datasource with
+        the name of the channel if it has this source, e.g. not its copy or
+        another datasource with the same record, otherwise the found one
+
+        :param ds: tango datasource with the name, label and source
+        :type ds: [:obj:`str`, :obj:`str`, :obj:`str`]
+        :param jds: datasources of the sources
+        :type jds: :obj:`dict` <:obj:`str`, :obj:`str`>
+        :returns: datasource name
+        :rtype: :obj:`str`
+        """
+        js = self.__lastDescriptions.get(ds[0]) or {}
+        if js.get("dstype") == "TANGO" and any(
+                Utils.sourceMatch(ds[2], source) for source in
+                [js.get("record")] + (js.get("clients") or [])):
+            return ds[0]
+        return jds.get(ds[2]) or ds[0]
 
     def __knownPoolMotors(self, motors):
         """ provides the existing datasources of pool motors, cached until
@@ -250,8 +271,8 @@ class ProfileManager(object):
 
         :param motors: pool motors ``[(name, name, source)]``
         :type motors: :obj:`list` < [:obj:`str`, :obj:`str`, :obj:`str`] >
-        :returns: datasource names of the motor sources
-        :rtype: :obj:`dict` <:obj:`str`, :obj:`str`>
+        :returns: datasource names of the motor names and sources
+        :rtype: :obj:`dict` < (:obj:`str`, :obj:`str`), :obj:`str`>
         """
         try:
             tangods, _ = self.__preselectionSources(motors)
@@ -267,8 +288,17 @@ class ProfileManager(object):
         key = (Utils.tostr(self.__selector["ConfigDevice"]), revision,
                json.dumps([list(ds) for ds in tangods]))
         cache = self.__poolMotorCache
-        if revision is None or not cache or cache[0] != key:
-            cache = (key, self.knownDataSources(tangods))
+        if revision is None or not cache or cache[0] != key or \
+                (cache[2] is not None and time.time() >= cache[2]):
+            jds = self.knownDataSources(tangods)
+            # found again after failed lookups or descriptions
+            failed = Utils.lookupsFailed() or any(
+                not js.get("dstype")
+                for js in self.__lastDescriptions.values())
+            cache = (key, dict(((mt[0], mt[2]), self.__sourceName(mt, jds))
+                               for mt in motors),
+                     time.time() + Utils.DBHOSTS_RETRY_TIME
+                     if failed else None)
             self.__poolMotorCache = cache
         return cache[1]
 
@@ -756,7 +786,7 @@ class ProfileManager(object):
         # the names of the datasources of the sources, e.g. an existing
         # datasource with the source as its client, not the channel names
         def dsname(ds):
-            return jds.get(ds[2]) or ds[0]
+            return self.__sourceName(ds, jds)
 
         # an existing preselection is reset only for the datasources of the
         # channel names or created here, not for other found datasources,
@@ -1508,6 +1538,13 @@ class ProfileManager(object):
                            ch['_controller_name'] == '__tango__'):
                             if ch["source"] in jds.keys():
                                 name = jds[ch["source"]]
+                                if not name:
+                                    logger.warning(
+                                        "ProfileManager: no datasource of "
+                                        "the channel %s: the source %s is "
+                                        "not a tango attribute" % (
+                                            ch.get("name"), ch["source"]))
+                                    continue
                                 dsg[name] = True
                                 if not bool(ch['plot_type']):
                                     hel.add(name)
@@ -2072,16 +2109,24 @@ class ProfileManager(object):
         ads = list(ads) if ads else []
         describer = Describer(self.__configServer)
         sds = describer.dataSources(ads)
-        self.__lastDescriptions = {}
-        for ds in sds:
-            js = json.loads(ds)
-            self.__lastDescriptions[js["dsname"]] = js
+        self.__setDescriptions(sds)
         self.__findSources(tangods, extangods, exsource)
         jds = self.__addKnownSources(
             extangods, sds, selected, None, clients)
         self.__createdDataSources = self.__createUnknownSources(
             extangods, exsource, ads, jds, clients)
         return jds
+
+    def __setDescriptions(self, sds):
+        """ keeps the descriptions of the datasources
+
+        :param sds: list of json datasource descriptions
+        :type sds: :obj:`list` <:obj:`str`>
+        """
+        self.__lastDescriptions = {}
+        for ds in sds:
+            js = json.loads(ds)
+            self.__lastDescriptions[js["dsname"]] = js
 
     def knownDataSources(self, tangods):
         """ finds the existing datasources of sources without creating
@@ -2098,6 +2143,7 @@ class ProfileManager(object):
         ads = TangoUtils.command(self.__configServer, "availableDataSources")
         ads = list(ads) if ads else []
         sds = Describer(self.__configServer).dataSources(ads)
+        self.__setDescriptions(sds)
         self.__findSources(tangods, extangods, exsource)
         return self.__addKnownSources(extangods, sds, [], None)
 

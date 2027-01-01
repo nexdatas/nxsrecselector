@@ -644,13 +644,15 @@ class Describer(object):
         if len(dsource) > 0:
             root = et.fromstring(bytes(dsource[0], "UTF-8"),
                                  parser=XMLParser(collect_ids=False))
-            dss = root.findall(".//datasource")
-            for ds in dss:
-                if ds.tag == 'datasource':
-                    if "name" in ds.attrib.keys():
-                        name = ds.get("name")
-                    dstype = ds.get("type")
-                    record = Utils.getRecord(ds)
-                    clients = Utils.getClients(ds) \
-                        if dstype == "TANGO" else []
+            # the first one, i.e. not the datasources inside it, e.g. of
+            # a PYEVAL datasource
+            ds = root if root.tag == "datasource" \
+                else root.find(".//datasource")
+            if ds is not None:
+                if "name" in ds.attrib.keys():
+                    name = ds.get("name")
+                dstype = ds.get("type")
+                record = Utils.getRecord(ds)
+                clients = Utils.getClients(ds) \
+                    if dstype == "TANGO" else []
         return DSItem(name, dstype, record, clients=clients)

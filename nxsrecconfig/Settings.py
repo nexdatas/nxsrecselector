@@ -1754,9 +1754,15 @@ class Settings(object):
                         % datasources)
                 jdss = dict(zip(lst[::2], lst[1::2]))
         tangods = [[name, name, source] for name, source in jdss.items()]
-        # with the requested names, i.e. not found by a client source
+        # an existing datasource with the same record is used, but not one
+        # with the source only as its client
         jds = self.__profileManager.createDataSources(
             tangods, clients=False)
+        for name, source in jdss.items():
+            if jds.get(source) and jds[source] != name:
+                self._streams.warn(
+                    "CreateDataSources: %s is not created, the datasource "
+                    "%s has the source %s" % (name, jds[source], source))
         failed = sorted("%s: %s" % (name, source)
                         for name, source in jdss.items()
                         if not jds.get(source))

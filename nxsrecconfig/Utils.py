@@ -317,9 +317,55 @@ class Utils(object):
             return True
         if not hosts:
             return False
-        address = cls.hostAddress(host)
-        return address is not None and any(
-            cls.hostAddress(dhost) == address for dhost in hosts)
+        return any(cls.sameAddress(host, dhost) for dhost in hosts)
+
+    @classmethod
+    def isLocalHost(cls, host):
+        """ checks if a name is of the local host, e.g. localhost in
+        TANGO_HOST, whose address differs from the one of the host name
+
+        :param host: host name
+        :type host: :obj:`str`
+        :returns: if the local host
+        :rtype: :obj:`bool`
+        """
+        host = (host or "").lower()
+        if host.split(".")[0] == "localhost" or host.startswith("127."):
+            return True
+        try:
+            if cls.sameHost(host, socket.gethostname().lower()):
+                return True
+        except Exception:
+            pass
+        return (cls.hostAddress(host) or "").startswith("127.")
+
+    @classmethod
+    def sameAddress(cls, host1, host2):
+        """ checks if two host names are of the same address, e.g. aliases,
+        or both of the local host
+
+        :param host1: host name
+        :type host1: :obj:`str`
+        :param host2: host name
+        :type host2: :obj:`str`
+        :returns: if the same host
+        :rtype: :obj:`bool`
+        """
+        if cls.isLocalHost(host1) and cls.isLocalHost(host2):
+            return True
+        address = cls.hostAddress(host1)
+        return address is not None and cls.hostAddress(host2) == address
+
+    @classmethod
+    def lookupsFailed(cls):
+        """ checks if the last lookup of an address or of the tango database
+        host failed, i.e. it is repeated after :data:`DBHOSTS_RETRY_TIME`
+
+        :returns: if a lookup failed
+        :rtype: :obj:`bool`
+        """
+        return any(item[0] is None for item in cls._addresses.values()) or \
+            bool(cls._dbHosts and not cls._dbHosts[0])
 
     #: (:obj:`list`) default tango hosts of the tango database without
     #:    TANGO_HOST and the time of their lookup
@@ -383,8 +429,7 @@ class Utils(object):
         if cls.sameHost(host1, host2):
             return True
         # e.g. an alias of the host
-        address = cls.hostAddress(host1)
-        return address is not None and cls.hostAddress(host2) == address
+        return cls.sameAddress(host1, host2)
 
     @classmethod
     def sourceMatch(cls, source1, source2, defaults=None):
