@@ -1,7 +1,10 @@
 2026-12-31 Jan Kotanski <jankotan@gmail.com>
 	* match the channels also with the client sources of TANGO datasources, i.e. <client source="..."/>, e.g. of the Sardana pool element reading the same attribute: the datasource is used without creating a <name>_<N> copy
-	* match each channel with the first datasource of: the selected ones with the device record, the selected ones with a client source, the others with the record, the others with a client source; sources compared in any case, with the short or the full host name on the same tango host and port, or without a host
+	* match each channel with the TANGO datasources of the first group with a match: the selected ones with the device record, the selected ones with a client source, the others with the record, the others with a client source; in a group the last datasource as before; sources compared in any case, with the short or the full host name on the same tango host and port, a source without host only with one of the default tango host (TANGO_HOST); aliases with hosts split as well; each source split once
 	* add the client sources of TANGO datasources as "clients" to the dataSourceDescription output, only for datasources with client sources
+	* the preselection and the links of all motor positions (extralinkdatasources) with the names of the found datasources, e.g. with the pool motors as their clients, not of the pool motors
+	* only the selected datasources, not the deselected ones, preferred for the channels
+	* Describer: the datasource xml of each datasource, fetched again when the dataSources command fails
 	* tagged as v4.22.0
 
 2026-12-21 Jan Kotanski <jankotan@gmail.com>

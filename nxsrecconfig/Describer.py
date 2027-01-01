@@ -586,8 +586,8 @@ class Describer(object):
         dsres = {}
         for i, name in enumerate(dss):
             if name:
-                if xmls:
-                    dsxml = xmls[i]
+                # the xml of this datasource, fetched again without xmls
+                dsxml = xmls[i] if xmls and i < len(xmls) else None
                 dsitem = self.__describeDataSource(name, dsxml)
                 if dstype and dsitem.dstype != dstype:
                     continue

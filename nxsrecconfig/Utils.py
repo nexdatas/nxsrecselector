@@ -34,7 +34,7 @@ try:
 except Exception:
     import PyTango as tango
 
-from .TangoHosts import tangoHostError
+from .TangoHosts import tangoHostError, defaultTangoHosts
 
 
 #: (:obj:`bool`) tango bug #213 flag related to EncodedAttributes in python3
@@ -203,6 +203,7 @@ class Utils(object):
         """ splits a tango source into its host, port and the rest
 
         :param source: tango source, e.g. tango://host:port/device/attribute
+                       or host:port/alias/attribute
         :type source: :obj:`str`
         :returns: host, port (or None, None) and the rest in lower case
         :rtype: (:obj:`str`, :obj:`str`, :obj:`str`)
@@ -211,15 +212,19 @@ class Utils(object):
         if src.lower().startswith("tango://"):
             src = src[8:]
         first, sep, rest = src.partition("/")
-        if sep and ":" in first and rest.count("/") >= 2:
+        if sep and ":" in first and "/" in rest:
             host, port = first.split(":", 1)
-            return host.lower(), port, rest.lower()
+            return host.lower(), str(port).strip() or "10000", rest.lower()
         return None, None, src.lower()
 
     @classmethod
     def sameHost(cls, host1, host2):
         """ checks whether two host names are the same host: the same name,
         or a short name and the full name with this short name
+
+        The names are not resolved, i.e. a short name is assumed to be
+        in the local domain: ``haspp08`` is the same host as
+        ``haspp08.desy.de``, and an IP address only as the same address.
 
         :param host1: host name
         :type host1: :obj:`str`
@@ -242,27 +247,74 @@ class Utils(object):
         return host1.split(".")[0] == host2.split(".")[0]
 
     @classmethod
-    def sourceMatch(cls, source1, source2):
+    def defaultHosts(cls, defaults=None):
+        """ provides the default tango hosts with ports as strings
+
+        :param defaults: default tango hosts ``[(host, port)]``,
+                         of TANGO_HOST for None
+        :type defaults: :obj:`list` < (:obj:`str`, `any`) >
+        :returns: default tango hosts ``[(host, port)]``
+        :rtype: :obj:`list` < (:obj:`str`, :obj:`str`) >
+        """
+        if defaults is None:
+            defaults = defaultTangoHosts()
+        return [(str(host).lower(), str(port)) for host, port in defaults]
+
+    @classmethod
+    def splitSourcesMatch(cls, split1, split2, defaults):
+        """ checks whether two split tango sources are the same: in any
+        case, on the same tango host, or a source without host and one
+        on the default tango host
+
+        :param split1: tango source split by :meth:`splitSource`
+        :type split1: (:obj:`str`, :obj:`str`, :obj:`str`)
+        :param split2: tango source split by :meth:`splitSource`
+        :type split2: (:obj:`str`, :obj:`str`, :obj:`str`)
+        :param defaults: default tango hosts of :meth:`defaultHosts`
+        :type defaults: :obj:`list` < (:obj:`str`, :obj:`str`) >
+        :returns: if the same source
+        :rtype: :obj:`bool`
+        """
+        host1, port1, rest1 = split1
+        host2, port2, rest2 = split2
+        if not rest1 or rest1 != rest2:
+            return False
+        if host1 is None and host2 is None:
+            return True
+        if host1 is None or host2 is None:
+            # a source without host is of the default tango host
+            host, port = (host2, port2) if host1 is None else (host1, port1)
+            return any(port == dport and cls.sameHost(host, dhost)
+                       for dhost, dport in defaults)
+        return port1 == port2 and cls.sameHost(host1, host2)
+
+    @classmethod
+    def sourceMatch(cls, source1, source2, defaults=None):
         """ checks whether two tango sources are the same: in any case, with
-        or without 'tango://', on the same tango host or one without host
+        or without 'tango://', on the same tango host, or a source without
+        host and one on the default tango host
 
         :param source1: tango source
         :type source1: :obj:`str`
         :param source2: tango source
         :type source2: :obj:`str`
+        :param defaults: default tango hosts ``[(host, port)]``,
+                         of TANGO_HOST for None
+        :type defaults: :obj:`list` < (:obj:`str`, `any`) >
         :returns: if the same source
         :rtype: :obj:`bool`
         """
         if not source1 or not source2:
             return False
-        host1, port1, rest1 = cls.splitSource(source1)
-        host2, port2, rest2 = cls.splitSource(source2)
-        if not rest1 or rest1 != rest2:
+        split1 = cls.splitSource(source1)
+        split2 = cls.splitSource(source2)
+        if not split1[2] or split1[2] != split2[2]:
             return False
-        if host1 is None or host2 is None:
-            # a source of the default tango host
-            return True
-        return port1 == port2 and cls.sameHost(host1, host2)
+        if split1[0] is not None and split2[0] is not None:
+            defaults = []
+        else:
+            defaults = cls.defaultHosts(defaults)
+        return cls.splitSourcesMatch(split1, split2, defaults)
 
     @classmethod
     def getText(cls, node):

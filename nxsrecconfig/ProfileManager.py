@@ -134,6 +134,10 @@ class ProfileManager(object):
         #: (:obj:`bool`) add dynamic components for all pool motor positions
         self.writeallmotorpositions = writeallmotorpositions
 
+        #: (:obj:`dict` <:obj:`str`, :obj:`str`>) datasources of the pool
+        #:    motors, e.g. an existing one with the motor as its client
+        self.__poolMotorDataSources = {}
+
         #: (:obj:`bool`) apply checks for preselected components
         self.checkdescription = checkdescription
 
@@ -200,6 +204,18 @@ class ProfileManager(object):
         except ValueError:
             pass
         return mntgrps
+
+    def poolMotorDataSources(self, motors):
+        """ provides the datasource names of pool motors, e.g. existing
+        datasources with the motors as their clients
+
+        :param motors: pool motors ``[(name, name, source)]``
+        :type motors: :obj:`list` < [:obj:`str`, :obj:`str`, :obj:`str`] >
+        :returns: datasource names
+        :rtype: :obj:`list` <:obj:`str`>
+        """
+        return [self.__poolMotorDataSources.get(mt[0]) or mt[0]
+                for mt in motors]
 
     def getPoolMotors(self):
         """ available mntgrps
@@ -645,16 +661,24 @@ class ProfileManager(object):
             snapshot = self.__backend.getEnv(
                 'PreScanSnapshot', self.__macroServerName)
             tangods = [[ds[1], ds[1], ds[0]] for ds in snapshot]
-        poolds = []
+        poolmotors = []
         if self.__writepoolmotorpositions or self.writeallmotorpositions:
             poolmotors = self.getPoolMotors()
             if poolmotors:
                 tangods.extend(poolmotors)
-            # names of the pool motors
-            poolds = [mt[0] for mt in poolmotors]
-        snpds = dict([(ds[0], False) for ds in tangods])
         mydsg = {}
-        self.createDataSources(tangods, mydsg)
+        jds = self.createDataSources(tangods, mydsg)
+
+        # the names of the datasources of the sources, e.g. an existing
+        # datasource with the source as its client, not the channel names
+        def dsname(ds):
+            return jds.get(ds[2]) or ds[0]
+
+        self.__poolMotorDataSources = dict(
+            (mt[0], dsname(mt)) for mt in poolmotors)
+        # datasources of the pool motors
+        poolds = [dsname(mt) for mt in poolmotors]
+        snpds = dict([(dsname(ds), False) for ds in tangods])
         jpcps = json.loads(self.__selector["ComponentPreselection"])
         jpdss = json.loads(self.__selector["DataSourcePreselection"])
         predss = set(json.loads(self.__selector["PreselectingDataSources"]))
@@ -1692,22 +1716,16 @@ class ProfileManager(object):
         :param extangods: tango datasources list
                         with elements
                         (ds name, input source,
-                         source without 'tango://',
-                         sources with host)
+                         source without 'tango://')
         :type extangods: :obj:`list` < [:obj:`str` , :obj:`str` , \
-               :obj:`str` ,:obj:`str` ,:obj:`str` ] >
+               :obj:`str` ] >
         """
         for name, _, initsource in tangods:
             source = initsource if initsource[:8] != 'tango://' \
                 else initsource[8:]
-            msource = None
             spsource = source.split("/")
             if len(spsource) > 3 and ":" in spsource[0]:
                 host, port = spsource[0].split(":")
-                mhost = host.split(".")[0]
-                msource = "/".join(spsource[1:])
-                if mhost != host:
-                    msource = "%s:%s/%s" % (mhost, port, msource)
                 device = "/".join(spsource[1:-1])
                 attribute = spsource[-1]
                 exsource[source] = [host, port, device, attribute]
@@ -1718,63 +1736,67 @@ class ProfileManager(object):
                 device = "/".join(spsource[:-1])
                 attribute = spsource[-1]
                 exsource[source] = [None, None, device, attribute]
-            extangods.append(
-                [name, initsource, source, msource])
+            extangods.append([name, initsource, source])
 
     @classmethod
-    def __addKnownSources(cls, extangods, sds, existing=None):
+    def __addKnownSources(cls, extangods, sds, existing=None,
+                          defaults=None):
         """ adds known sources
+
+        Each channel gets the datasource of the first group with a match:
+        the selected TANGO datasources with the device record, the
+        selected TANGO datasources with a client source, the other ones
+        with the record, the other ones with a client source.  In a group
+        the last datasource is taken, as before the client sources.
 
         :param extangods: tango datasources list
                         with elements
                         (ds name, input source,
-                         source without 'tango://',
-                         sources with host)
+                         source without 'tango://')
         :type extangods: :obj:`list` < [:obj:`str` , :obj:`str` , \
-               :obj:`str` ,:obj:`str` ,:obj:`str` ] >
+               :obj:`str` ] >
         :param sds: list of json datasource descriptions
         :type sds: :obj:`list` <:obj:`str`>
-        :param existing: list of existing datasources
+        :param existing: selected datasources
         :type existing: :obj:`list` <:obj:`str`>
+        :param defaults: default tango hosts ``[(host, port)]``,
+                         of TANGO_HOST for None
+        :type defaults: :obj:`list` < (:obj:`str`, `any`) >
         :returns: dictionary with known sources
         :rtype: :obj:`dict` <:obj:`str`, :obj:`str`>
         """
         jds = {}
-        if not existing:
-            existing = []
-        dss = [json.loads(ds) for ds in sds]
-
-        # the channel source compared with sourceMatch: in any case, with
-        # the short or the full host name, or a source without host;
-        # the source without host of __findSources, i.e. msource of a
-        # short host, would match other tango hosts
-        def recordmatch(js, source):
-            # the record of the datasource device
-            return Utils.sourceMatch(source, js["record"])
-
-        def clientmatch(js, source):
-            # a client source of a TANGO datasource, e.g. of the Sardana
-            # pool element reading the same attribute
+        if not extangods:
+            return jds
+        existing = set(existing or [])
+        defaults = Utils.defaultHosts(defaults)
+        # the records and client sources of TANGO datasources, split once
+        # and indexed by their source without host
+        candidates = {}
+        for index, ds in enumerate(sds):
+            js = json.loads(ds)
             if js.get("dstype") != "TANGO":
-                return False
-            return any(Utils.sourceMatch(source, cl)
-                       for cl in (js.get("clients") or []))
-
-        # for each channel the first datasource in the order: selected
-        # with the record, selected with a client source, others with
-        # the record, others with a client source
-        for _, initsource, source, _ in extangods:
-            for selected, match in ((True, recordmatch),
-                                    (True, clientmatch),
-                                    (False, recordmatch),
-                                    (False, clientmatch)):
-                name = next(
-                    (js["dsname"] for js in dss
-                     if (js["dsname"] in existing) == selected and
-                     match(js, source)), None)
-                if name is not None:
-                    jds[initsource] = name
-                    break
+                continue
+            selected = js["dsname"] in existing
+            sources = [(js.get("record"), 0 if selected else 2)] + \
+                [(cl, 1 if selected else 3)
+                 for cl in (js.get("clients") or [])]
+            for source, group in sources:
+                if not source:
+                    continue
+                split = Utils.splitSource(source)
+                candidates.setdefault(split[2], []).append(
+                    (group, index, split, js["dsname"]))
+        for _, initsource, source in extangods:
+            split = Utils.splitSource(source)
+            best = None
+            for group, index, dsplit, name in candidates.get(split[2], []):
+                if (best is None or group < best[0] or
+                        (group == best[0] and index >= best[1])) and \
+                        Utils.splitSourcesMatch(split, dsplit, defaults):
+                    best = (group, index, name)
+            if best is not None:
+                jds[initsource] = best[2]
         return jds
 
     @classmethod
@@ -1806,10 +1828,9 @@ class ProfileManager(object):
         :param extangods: tango datasources list
                         with elements
                         (ds name, input source,
-                         source without 'tango://',
-                         sources with host)
+                         source without 'tango://')
         :type extangods: :obj:`list` < [:obj:`str` , :obj:`str` , \
-               :obj:`str` ,:obj:`str` ,:obj:`str` ] >
+               :obj:`str` ] >
         :param exsource: dictioanry of source attributes \
          with value (host, port, device, attribute)
         :type exsource: :obj:`dict` <:obj:`str` , \
@@ -1819,7 +1840,7 @@ class ProfileManager(object):
         :param jds: dictionary with of source alias names
         :type jds: :obj:`dict` <:obj:`str` ,  :obj:`str` >
         """
-        for name, initsource, source, _ in extangods:
+        for name, initsource, source in extangods:
             if initsource not in jds:
                 jds[initsource] = None
                 i = 0
@@ -1856,7 +1877,9 @@ class ProfileManager(object):
         describer = Describer(self.__configServer)
         sds = describer.dataSources(ads)
         self.__findSources(tangods, extangods, exsource)
-        jds = self.__addKnownSources(extangods, sds, list(dsg.keys()))
+        # the selected datasources, not the deselected ones of dsg
+        jds = self.__addKnownSources(
+            extangods, sds, [ds for ds, sel in dsg.items() if sel])
         self.__createUnknownSources(extangods, exsource, ads, jds)
         return jds
 

@@ -1574,7 +1574,7 @@ class Settings(object):
         if self.__profileManager.writeallmotorpositions:
             poolmotors = self.__profileManager.getPoolMotors()
             nexusconfig_device.extralinkdatasources = json.dumps(
-                [mt[0] for mt in poolmotors])
+                self.__profileManager.poolMotorDataSources(poolmotors))
         else:
             nexusconfig_device.extralinkdatasources = "[]"
 
@@ -1621,7 +1621,7 @@ class Settings(object):
         if self.__profileManager.writeallmotorpositions:
             poolmotors = self.__profileManager.getPoolMotors()
             nexusconfig_device.extralinkdatasources = json.dumps(
-                [mt[0] for mt in poolmotors])
+                self.__profileManager.poolMotorDataSources(poolmotors))
         else:
             nexusconfig_device.extralinkdatasources = "[]"
         if cps:
