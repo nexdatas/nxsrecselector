@@ -19,6 +19,7 @@
 
 """  Tango Utilities """
 
+import os
 import re
 import time
 import json
@@ -222,9 +223,11 @@ class Utils(object):
         """ checks whether two host names are the same host: the same name,
         or a short name and the full name with this short name
 
-        The names are not resolved, i.e. a short name is assumed to be
-        in the local domain: ``haspp08`` is the same host as
-        ``haspp08.desy.de``, and an IP address only as the same address.
+        The names are not resolved: a short name is the same host as
+        the full name with this short name in the local domain, e.g.
+        ``haspp08`` and ``haspp08.desy.de`` on a host of desy.de, or in any
+        domain if the local domain is unknown; an IP address only as the
+        same address.
 
         :param host1: host name
         :type host1: :obj:`str`
@@ -244,7 +247,37 @@ class Utils(object):
         if "." in host1 and "." in host2:
             # different domains
             return False
-        return host1.split(".")[0] == host2.split(".")[0]
+        if host1.split(".")[0] != host2.split(".")[0]:
+            return False
+        domain = cls.localDomain()
+        full = host1 if "." in host1 else host2
+        if domain and "." in full:
+            # a short name of the local domain
+            return full.split(".", 1)[1] == domain
+        return True
+
+    #: (:obj:`list` <:obj:`str`>) the local domain, looked up once
+    _localDomain = []
+
+    @classmethod
+    def localDomain(cls):
+        """ provides the domain of the local host
+
+        :returns: local domain in lower case or an empty string
+        :rtype: :obj:`str`
+        """
+        if not cls._localDomain:
+            try:
+                fqdn = socket.getfqdn().lower()
+            except Exception:
+                fqdn = ""
+            cls._localDomain.append(
+                fqdn.split(".", 1)[1] if "." in fqdn else "")
+        return cls._localDomain[0]
+
+    #: (:obj:`list` <:obj:`list`>) default tango hosts of the tango
+    #:    database without TANGO_HOST, looked up once
+    _dbHosts = []
 
     @classmethod
     def defaultHosts(cls, defaults=None):
@@ -257,7 +290,13 @@ class Utils(object):
         :rtype: :obj:`list` < (:obj:`str`, :obj:`str`) >
         """
         if defaults is None:
-            defaults = defaultTangoHosts()
+            if os.environ.get("TANGO_HOST"):
+                defaults = defaultTangoHosts()
+            else:
+                # e.g. of /etc/tangorc: the tango database looked up once
+                if not cls._dbHosts:
+                    cls._dbHosts.append(defaultTangoHosts())
+                defaults = cls._dbHosts[0]
         return [(str(host).lower(), str(port)) for host, port in defaults]
 
     @classmethod

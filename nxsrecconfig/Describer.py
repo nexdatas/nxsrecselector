@@ -581,13 +581,16 @@ class Describer(object):
                 xmls = []
         except Exception:
             xmls = None
+        if xmls and len(xmls) != len(dss):
+            # not in the order of the names: each datasource fetched again
+            xmls = None
 
         dslist = []
         dsres = {}
         for i, name in enumerate(dss):
             if name:
                 # the xml of this datasource, fetched again without xmls
-                dsxml = xmls[i] if xmls and i < len(xmls) else None
+                dsxml = xmls[i] if xmls else None
                 dsitem = self.__describeDataSource(name, dsxml)
                 if dstype and dsitem.dstype != dstype:
                     continue

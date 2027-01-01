@@ -1,10 +1,12 @@
 2026-12-31 Jan Kotanski <jankotan@gmail.com>
 	* match the channels also with the client sources of TANGO datasources, i.e. <client source="..."/>, e.g. of the Sardana pool element reading the same attribute: the datasource is used without creating a <name>_<N> copy
-	* match each channel with the TANGO datasources of the first group with a match: the selected ones with the device record, the selected ones with a client source, the others with the record, the others with a client source; in a group the last datasource as before; sources compared in any case, with the short or the full host name on the same tango host and port, a source without host only with one of the default tango host (TANGO_HOST); aliases with hosts split as well; each source split once
+	* match each channel with the datasources of the first group with a match: the selected ones with the device record, the selected TANGO ones with a client source, the others with the record, the others with a client source; in a group the last datasource, and each datasource for one channel only, as before; records of TANGO datasources compared in any case, with the short or the full host name (of the local domain) on the same tango host and port, a source without host only with one of the default tango host (TANGO_HOST, looked up once without it); records of other datasources compared as they are, as before; aliases with hosts split as well; each source split once
 	* add the client sources of TANGO datasources as "clients" to the dataSourceDescription output, only for datasources with client sources
-	* the preselection and the links of all motor positions (extralinkdatasources) with the names of the found datasources, e.g. with the pool motors as their clients, not of the pool motors
+	* the preselection and the links of all motor positions (extralinkdatasources) with the names of the found datasources, e.g. with the pool motors as their clients, not of the pool motors; the datasources of the links found when needed; the preselection reset only for the datasources of the channel names or created by NXSRecSelector
+	* the channels of the measurement group matched without client sources, so that the measurement group keeps its sources
+	* the host of the channel sources of new datasources as in the matching, e.g. of aliases with hosts or TANGO://
 	* only the selected datasources, not the deselected ones, preferred for the channels
-	* Describer: the datasource xml of each datasource, fetched again when the dataSources command fails
+	* Describer: the datasource xml of each datasource, fetched again when the dataSources command fails or returns another number of xmls
 	* tagged as v4.22.0
 
 2026-12-21 Jan Kotanski <jankotan@gmail.com>

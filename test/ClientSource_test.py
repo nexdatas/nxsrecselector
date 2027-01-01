@@ -97,6 +97,12 @@ class FakeSelector(dict):
 
 class ClientSourceTest(unittest.TestCase):
 
+    def setUp(self):
+        # the tests as on a host of desy.de
+        patcher = patch.object(Utils, "_localDomain", ["desy.de"])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def datasource(self, xml):
         return et.fromstring(xml).find("datasource")
 
@@ -313,8 +319,11 @@ class ClientSourceTest(unittest.TestCase):
         ch36 = self.CHANNEL.replace("/35/", "/36/")
         tangods = [["temp_ap", "temp_ap", self.CHANNEL],
                    ["temp_b", "temp_b", ch36]]
+        # each client source matches, one channel per datasource
         self.assertEqual(self.knownSources(tangods, {"temp_ap": two}),
-                         {self.CHANNEL: "temp_ap", ch36: "temp_ap"})
+                         {self.CHANNEL: "temp_ap"})
+        self.assertEqual(self.knownSources(tangods[1:], {"temp_ap": two}),
+                         {ch36: "temp_ap"})
 
     def test_addKnownSources_record(self):
         # the record of the device itself still matches
@@ -340,17 +349,23 @@ class ClientSourceTest(unittest.TestCase):
                 res = self.knownSources(tangods, {"temp_ap": hostless})
                 self.assertEqual(res.get(channel), expected)
 
-    def test_record_of_tango_datasources_only(self):
-        # a CLIENT datasource with a record like a tango source
+    def test_records_of_other_datasources(self):
+        # a CLIENT datasource with a record like a tango source: only the
+        # same source, as before the client sources
         pool = "expchan/ctctrl/35/value"
         client = ("<?xml version='1.0'?><definition>"
                   "<datasource type='CLIENT' name='c1'>"
                   "<record name='%s'/></datasource></definition>" % pool)
-        for channel in ("tango://haspp08mono.desy.de:10000/" + pool, pool):
+        for channel, expected in (
+                ("tango://haspp08mono.desy.de:10000/" + pool, None),
+                ("tango://" + pool.upper(), None),
+                (pool, "c1"),
+                ("tango://" + pool, "c1")):
             with self.subTest(channel=channel):
                 self.assertEqual(
                     self.knownSources([["c1", "c1", channel]],
-                                      {"c1": client}), {})
+                                      {"c1": client}).get(channel),
+                    expected)
 
     def test_sources_split_once(self):
         # each record, client source and channel split once
@@ -411,6 +426,8 @@ class ClientSourceTest(unittest.TestCase):
              "motor/omsvme58_exp/5/Position"]]
         pm, server = self.profileManager({"sl1h": sl1h})
         selector = FakeSelector()
+        # a preselection of the user
+        selector["DataSourcePreselection"] = json.dumps({"sl1h": True})
         pm._ProfileManager__selector = selector
         pm._ProfileManager__macroServerName = "ms"
         pm._ProfileManager__syncsnapshot = False
@@ -428,13 +445,19 @@ class ClientSourceTest(unittest.TestCase):
                 patch.object(ProfileManagerModule, "Describer",
                              side_effect=describer):
             pm._ProfileManager__addPreselectedComponents([])
-        # only the unknown motor is created, with its own name
+        # only the unknown motor is created, with its own name; the
+        # preselection of the found sl1h of the user is not changed
         self.assertEqual(server.stored, ["exp_mot05"])
-        self.assertEqual(
-            sorted(json.loads(selector["DataSourcePreselection"])),
-            ["exp_mot05", "sl1h"])
-        self.assertEqual(pm.poolMotorDataSources(motors),
-                         ["sl1h", "exp_mot05"])
+        self.assertEqual(json.loads(selector["DataSourcePreselection"]),
+                         {"sl1h": True, "exp_mot05": None})
+        # found when needed, also by a new profile manager, e.g. after a
+        # restart of the server
+        with patch.dict(os.environ, {"TANGO_HOST": "haspp08mono:10000"}):
+            self.assertEqual(pm.poolMotorDataSources(motors),
+                             ["sl1h", "exp_mot05"])
+            pm2, _ = self.profileManager(server.datasources)
+            self.assertEqual(pm2.poolMotorDataSources(motors),
+                             ["sl1h", "exp_mot05"])
 
     def test_describer_without_xmls(self):
         # the dataSources command fails: each datasource is fetched again
@@ -457,6 +480,101 @@ class ClientSourceTest(unittest.TestCase):
                          "haspp08mono:10000/p08/motor/exp.04/Position")
         self.assertIn("clients", res["temp_ap"])
         self.assertNotIn("clients", res["sl1h"])
+
+    def test_mntgrp_channels_without_clients(self):
+        # the channels of the measurement group only with their sources:
+        # a new datasource, not the one with the client source
+        channel = "tango://haspp08mono.desy.de:10000/expchan/" \
+            "tangoattributectctrl/35/value"
+        pm, server = self.profileManager({"temp_ap": TEMP_AP})
+        with patch.dict(os.environ, {"TANGO_HOST": "haspp08mono:10000"}):
+            jds = pm.createDataSources([["temp_ap", "temp_ap", channel]],
+                                       {}, clients=False)
+        self.assertEqual(jds, {channel: "temp_ap_1"})
+        self.assertEqual(server.stored, ["temp_ap_1"])
+
+    def test_one_channel_per_datasource(self):
+        # two channels of the same device: one datasource each
+        full = "tango://haspp08.desy.de:10000/sys/tg_test/1/double_scalar"
+        short = "haspp08:10000/sys/tg_test/1/double_scalar"
+        tgdouble = SL1H.replace("name='sl1h'", "name='tgdouble'").replace(
+            "p08/motor/exp.04", "sys/tg_test/1").replace(
+                "Position", "double_scalar").replace(
+                    "haspp08mono", "haspp08")
+        tangods = [["a", "a", full], ["b", "b", short]]
+        self.assertEqual(self.knownSources(tangods, {"tgdouble": tgdouble}),
+                         {full: "tgdouble"})
+        pm, server = self.profileManager({"tgdouble": tgdouble})
+        with patch.dict(os.environ, {"TANGO_HOST": "haspp08:10000"}):
+            jds = pm.createDataSources(tangods, {})
+        self.assertEqual(jds, {full: "tgdouble", short: "b"})
+        self.assertEqual(server.stored, ["b"])
+
+    def test_find_sources(self):
+        exsource = {}
+        extangods = []
+        ProfileManager._ProfileManager__findSources([
+            ["a", "a", "TANGO://h:10000/a/b/c/Attr"],
+            ["b", "b", "h:10000/alias/Attr"],
+            ["c", "c", "a/b/c/Attr"],
+            ["d", "d", "alias/Attr"],
+            ["e", "e", "h:10000:1/a/b/c/attr"],
+            ["f", "f", "a/b/attr"]], extangods, exsource)
+        self.assertEqual(exsource["TANGO://h:10000/a/b/c/Attr"],
+                         ["h", "10000", "a/b/c", "Attr"])
+        self.assertEqual(exsource["h:10000/alias/Attr"],
+                         ["h", "10000", "alias", "Attr"])
+        self.assertEqual(exsource["a/b/c/Attr"], [None, None, "a/b/c", "Attr"])
+        self.assertEqual(exsource["alias/Attr"], [None, None, "alias", "Attr"])
+        # no exception, no datasource of an invalid source
+        self.assertEqual(exsource["h:10000:1/a/b/c/attr"],
+                         ["h", "10000:1", "a/b/c", "attr"])
+        self.assertNotIn("a/b/attr", exsource)
+        self.assertEqual(len(extangods), 6)
+
+    def test_describer_fewer_xmls(self):
+        # fewer xmls than names: each datasource fetched on its own
+        class FewerServer(FakeConfigServer):
+            def dataSources(self, names):
+                if len(names) > 1:
+                    return [self.datasources[names[-1]]]
+                return FakeConfigServer.dataSources(self, names)
+
+        res = dict((json.loads(ds)["dsname"], json.loads(ds))
+                   for ds in Describer(FewerServer(
+                       {"temp_ap": TEMP_AP, "sl1h": SL1H})).dataSources(
+                           ["temp_ap", "sl1h"]))
+        self.assertEqual(res["temp_ap"]["record"],
+                         "haspp08mono:10000/p08/pilcscanslave/exp.06/adc3")
+        self.assertEqual(res["sl1h"]["record"],
+                         "haspp08mono:10000/p08/motor/exp.04/Position")
+
+    def test_short_host_of_local_domain(self):
+        match = Utils.sameHost
+        self.assertTrue(match("haspp08", "haspp08.desy.de"))
+        self.assertFalse(match("haspp08", "haspp08.other.org"))
+        with patch.object(Utils, "_localDomain", [""]):
+            # the local domain unknown
+            self.assertTrue(match("haspp08", "haspp08.other.org"))
+
+    def test_default_hosts_looked_up_once(self):
+        env = dict(os.environ)
+        env.pop("TANGO_HOST", None)
+        with patch.dict(os.environ, env, clear=True), \
+                patch.object(Utils, "_dbHosts", []), \
+                patch("nxsrecconfig.Utils.defaultTangoHosts",
+                      return_value=[("haspp08db", 10000)]) as dth:
+            self.assertEqual(Utils.defaultHosts(), [("haspp08db", "10000")])
+            self.assertEqual(Utils.defaultHosts(), [("haspp08db", "10000")])
+        self.assertEqual(dth.call_count, 1)
+        # not looked up for sources with hosts
+        with patch.object(Utils, "defaultHosts") as dh:
+            self.assertEqual(
+                self.knownSources([["sl1h", "sl1h", "haspp08mono:10000/"
+                                    "p08/motor/exp.04/Position"]],
+                                  {"sl1h": SL1H}, defaults=None),
+                {"haspp08mono:10000/p08/motor/exp.04/Position": "sl1h"})
+        dh.assert_not_called()
 
 
 if __name__ == '__main__':
