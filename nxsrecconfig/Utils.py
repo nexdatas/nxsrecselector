@@ -249,17 +249,23 @@ class Utils(object):
             return False
         return host1.split(".")[0] == host2.split(".")[0]
 
-    #: (:obj:`dict` <:obj:`str`, :obj:`str`>) addresses of host names
+    #: (:obj:`dict` <:obj:`str`, (:obj:`str`, :obj:`float`)>) addresses of
+    #:    host names with the time of their next lookup
     _addresses = {}
 
     #: (:obj:`float`) timeout in seconds of an address lookup
     ADDRESS_TIMEOUT = 1.0
 
+    #: (:obj:`float`) time in seconds after which an address is looked up
+    #:    again, e.g. of an alias moved to another host
+    ADDRESS_CACHE_TIME = 3600.0
+
     @classmethod
     def hostAddress(cls, host):
-        """ provides the address of a host, looked up once with a timeout
-        of :data:`ADDRESS_TIMEOUT`; a failed lookup again after
-        :data:`DBHOSTS_RETRY_TIME`
+        """ provides the address of a host, looked up with a timeout of
+        :data:`ADDRESS_TIMEOUT` and again after :data:`ADDRESS_CACHE_TIME`,
+        or after :data:`DBHOSTS_RETRY_TIME` if the lookup failed; until
+        then the previous address is kept
 
         :param host: host name
         :type host: :obj:`str`
@@ -270,9 +276,7 @@ class Utils(object):
             return None
         now = time.time()
         cached = cls._addresses.get(host)
-        if cached is not None and (
-                cached[0] is not None or
-                now - cached[1] < cls.DBHOSTS_RETRY_TIME):
+        if cached is not None and now < cached[1]:
             return cached[0]
         result = []
 
@@ -286,8 +290,12 @@ class Utils(object):
         thread = threading.Thread(target=lookup, daemon=True)
         thread.start()
         thread.join(cls.ADDRESS_TIMEOUT)
-        address = result[0] if result else None
-        cls._addresses[host] = (address, now)
+        if result:
+            address, delay = result[0], cls.ADDRESS_CACHE_TIME
+        else:
+            address = cached[0] if cached is not None else None
+            delay = cls.DBHOSTS_RETRY_TIME
+        cls._addresses[host] = (address, now + delay)
         return address
 
     @classmethod
