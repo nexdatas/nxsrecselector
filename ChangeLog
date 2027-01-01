@@ -7,6 +7,7 @@
 	* the host of the channel sources of new datasources as in the matching, e.g. of aliases with hosts or TANGO://
 	* only the selected datasources, not the deselected ones, preferred for the channels
 	* Describer: the datasource xml of each datasource, fetched again when the dataSources command fails or returns another number of xmls
+	* the datasources selected before the import of a measurement group preferred for its channels; the matches assigned in the order of the groups over all channels, e.g. a record match before a client match of another channel; short host names matched with full ones of any domain, as before; a source without host also of a default tango host with the same address, e.g. of an alias in TANGO_HOST; a failed lookup of the tango database hosts tried again after a minute; the datasources of the pool motors of the preselection cached for the links of all motor positions, found with the same sources otherwise; the preselection reset also for the <name>_<N> copies of earlier preselections; the unplotted channels of the measurement group without a KeyError
 	* tagged as v4.22.0
 
 2026-12-21 Jan Kotanski <jankotan@gmail.com>
