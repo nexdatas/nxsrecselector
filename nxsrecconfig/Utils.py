@@ -27,6 +27,7 @@ import pickle
 import numpy
 import fnmatch
 import socket
+import threading
 
 import lxml.etree
 
@@ -224,9 +225,8 @@ class Utils(object):
         or a short name and the full name with this short name
 
         The names are not resolved: a short name is the same host as
-        the full name with this short name in the local domain, e.g.
-        ``haspp08`` and ``haspp08.desy.de`` on a host of desy.de, or in any
-        domain if the local domain is unknown; an IP address only as the
+        a full name with this short name in any domain, as before, e.g.
+        ``haspp08`` and ``haspp08.desy.de``; an IP address only as the
         same address.
 
         :param host1: host name
@@ -247,37 +247,79 @@ class Utils(object):
         if "." in host1 and "." in host2:
             # different domains
             return False
-        if host1.split(".")[0] != host2.split(".")[0]:
-            return False
-        domain = cls.localDomain()
-        full = host1 if "." in host1 else host2
-        if domain and "." in full:
-            # a short name of the local domain
-            return full.split(".", 1)[1] == domain
-        return True
+        return host1.split(".")[0] == host2.split(".")[0]
 
-    #: (:obj:`list` <:obj:`str`>) the local domain, looked up once
-    _localDomain = []
+    #: (:obj:`dict` <:obj:`str`, :obj:`str`>) addresses of host names
+    _addresses = {}
+
+    #: (:obj:`float`) timeout in seconds of an address lookup
+    ADDRESS_TIMEOUT = 1.0
 
     @classmethod
-    def localDomain(cls):
-        """ provides the domain of the local host
+    def hostAddress(cls, host):
+        """ provides the address of a host, looked up once with a timeout
+        of :data:`ADDRESS_TIMEOUT`; a failed lookup again after
+        :data:`DBHOSTS_RETRY_TIME`
 
-        :returns: local domain in lower case or an empty string
+        :param host: host name
+        :type host: :obj:`str`
+        :returns: IP address or None
         :rtype: :obj:`str`
         """
-        if not cls._localDomain:
-            try:
-                fqdn = socket.getfqdn().lower()
-            except Exception:
-                fqdn = ""
-            cls._localDomain.append(
-                fqdn.split(".", 1)[1] if "." in fqdn else "")
-        return cls._localDomain[0]
+        if not host:
+            return None
+        now = time.time()
+        cached = cls._addresses.get(host)
+        if cached is not None and (
+                cached[0] is not None or
+                now - cached[1] < cls.DBHOSTS_RETRY_TIME):
+            return cached[0]
+        result = []
 
-    #: (:obj:`list` <:obj:`list`>) default tango hosts of the tango
-    #:    database without TANGO_HOST, looked up once
+        def lookup():
+            try:
+                result.append(socket.gethostbyname(host))
+            except Exception:
+                pass
+
+        # no blocking of a tango command by a slow name service
+        thread = threading.Thread(target=lookup, daemon=True)
+        thread.start()
+        thread.join(cls.ADDRESS_TIMEOUT)
+        address = result[0] if result else None
+        cls._addresses[host] = (address, now)
+        return address
+
+    @classmethod
+    def sameTangoHost(cls, host, port, defaults):
+        """ checks if a tango host is one of the default tango hosts: the
+        same host name, or the same address, e.g. of an alias in TANGO_HOST
+
+        :param host: host name
+        :type host: :obj:`str`
+        :param port: port
+        :type port: :obj:`str`
+        :param defaults: default tango hosts of :meth:`defaultHosts`
+        :type defaults: :obj:`list` < (:obj:`str`, :obj:`str`) >
+        :returns: if a default tango host
+        :rtype: :obj:`bool`
+        """
+        hosts = [dhost for dhost, dport in defaults if dport == port]
+        if any(cls.sameHost(host, dhost) for dhost in hosts):
+            return True
+        if not hosts:
+            return False
+        address = cls.hostAddress(host)
+        return address is not None and any(
+            cls.hostAddress(dhost) == address for dhost in hosts)
+
+    #: (:obj:`list`) default tango hosts of the tango database without
+    #:    TANGO_HOST and the time of their lookup
     _dbHosts = []
+
+    #: (:obj:`float`) time in seconds after which a failed lookup of the
+    #:    tango database hosts is tried again
+    DBHOSTS_RETRY_TIME = 60.0
 
     @classmethod
     def defaultHosts(cls, defaults=None):
@@ -293,9 +335,13 @@ class Utils(object):
             if os.environ.get("TANGO_HOST"):
                 defaults = defaultTangoHosts()
             else:
-                # e.g. of /etc/tangorc: the tango database looked up once
-                if not cls._dbHosts:
-                    cls._dbHosts.append(defaultTangoHosts())
+                # e.g. of /etc/tangorc: the tango database looked up once,
+                # after a failure again after DBHOSTS_RETRY_TIME
+                now = time.time()
+                if not cls._dbHosts or (
+                        not cls._dbHosts[0] and
+                        now - cls._dbHosts[1] >= cls.DBHOSTS_RETRY_TIME):
+                    cls._dbHosts[:] = [defaultTangoHosts(), now]
                 defaults = cls._dbHosts[0]
         return [(str(host).lower(), str(port)) for host, port in defaults]
 
@@ -323,9 +369,14 @@ class Utils(object):
         if host1 is None or host2 is None:
             # a source without host is of the default tango host
             host, port = (host2, port2) if host1 is None else (host1, port1)
-            return any(port == dport and cls.sameHost(host, dhost)
-                       for dhost, dport in defaults)
-        return port1 == port2 and cls.sameHost(host1, host2)
+            return cls.sameTangoHost(host, port, defaults)
+        if port1 != port2:
+            return False
+        if cls.sameHost(host1, host2):
+            return True
+        # e.g. an alias of the host
+        address = cls.hostAddress(host1)
+        return address is not None and cls.hostAddress(host2) == address
 
     @classmethod
     def sourceMatch(cls, source1, source2, defaults=None):
