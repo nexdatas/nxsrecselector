@@ -11,7 +11,7 @@ testfiles() {
     	       TangoHosts BlissScanMeta BlissBackend Converter ConverterXtoY
     	       Converter1to2 Converter2to1 Converter3to2 Converter2to3 CheckerThread
     	       MacroServerPools MacroServerPools2 DynamicComponent CacheConfiguration
-    	       ProfileManager ProfileManager2 ProfileManager3" ;;
+    	       ProfileManager ProfileManager2 ProfileManager3 ClientSource" ;;
         basicsettings)
     	FILES="BasicSettings BasicSettings2 BasicSettings3 SettingsModes" ;;
         basicserver)

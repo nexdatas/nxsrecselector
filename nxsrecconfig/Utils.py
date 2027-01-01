@@ -19,6 +19,7 @@
 
 """  Tango Utilities """
 
+import os
 import re
 import time
 import json
@@ -26,6 +27,7 @@ import pickle
 import numpy
 import fnmatch
 import socket
+import threading
 
 import lxml.etree
 
@@ -34,7 +36,7 @@ try:
 except Exception:
     import PyTango as tango
 
-from .TangoHosts import tangoHostError
+from .TangoHosts import tangoHostError, defaultTangoHosts
 
 
 #: (:obj:`bool`) tango bug #213 flag related to EncodedAttributes in python3
@@ -177,6 +179,285 @@ class Utils(object):
                 else:
                     res = rname
         return res
+
+    @classmethod
+    def getClients(cls, node):
+        """ provides client sources of a datasource, i.e. of its
+        <client source="..."/> tags, e.g. of the Sardana pool element
+        which reads the same attribute as the datasource device
+
+        :param node: xml DOM node of the datasource
+        :type node: :class:`lxml.etree.Element`
+        :returns: client sources without 'tango://'
+        :rtype: :obj:`list` <:obj:`str`>
+        """
+        clients = []
+        for client in node.findall("client"):
+            source = (client.get("source") or "").strip()
+            if source.lower().startswith("tango://"):
+                source = source[8:]
+            if source and source not in clients:
+                clients.append(source)
+        return clients
+
+    @classmethod
+    def splitSource(cls, source):
+        """ splits a tango source into its host, port and the rest
+
+        :param source: tango source, e.g. tango://host:port/device/attribute
+                       or host:port/alias/attribute
+        :type source: :obj:`str`
+        :returns: host, port (or None, None) and the rest in lower case
+        :rtype: (:obj:`str`, :obj:`str`, :obj:`str`)
+        """
+        src = (source or "").strip()
+        if src.lower().startswith("tango://"):
+            src = src[8:]
+        first, sep, rest = src.partition("/")
+        if sep and ":" in first and "/" in rest:
+            host, port = first.split(":", 1)
+            return host.lower(), str(port).strip() or "10000", rest.lower()
+        return None, None, src.lower()
+
+    @classmethod
+    def sameHost(cls, host1, host2):
+        """ checks whether two host names are the same host: the same name,
+        or a short name and the full name with this short name
+
+        The names are not resolved: a short name is the same host as
+        a full name with this short name in any domain, as before, e.g.
+        ``haspp08`` and ``haspp08.desy.de``; an IP address only as the
+        same address.
+
+        :param host1: host name
+        :type host1: :obj:`str`
+        :param host2: host name
+        :type host2: :obj:`str`
+        :returns: if the same host
+        :rtype: :obj:`bool`
+        """
+        if host1 == host2:
+            return True
+
+        def isip(host):
+            return all(part.isdigit() for part in host.split("."))
+
+        if isip(host1) or isip(host2):
+            return False
+        if "." in host1 and "." in host2:
+            # different domains
+            return False
+        return host1.split(".")[0] == host2.split(".")[0]
+
+    #: (:obj:`dict` <:obj:`str`, (:obj:`str`, :obj:`float`)>) addresses of
+    #:    host names with the time of their next lookup
+    _addresses = {}
+
+    #: (:obj:`float`) timeout in seconds of an address lookup
+    ADDRESS_TIMEOUT = 1.0
+
+    #: (:obj:`float`) time in seconds after which an address is looked up
+    #:    again, e.g. of an alias moved to another host
+    ADDRESS_CACHE_TIME = 3600.0
+
+    @classmethod
+    def hostAddress(cls, host):
+        """ provides the address of a host, looked up with a timeout of
+        :data:`ADDRESS_TIMEOUT` and again after :data:`ADDRESS_CACHE_TIME`,
+        or after :data:`DBHOSTS_RETRY_TIME` if the lookup failed; until
+        then the previous address is kept
+
+        :param host: host name
+        :type host: :obj:`str`
+        :returns: IP address or None
+        :rtype: :obj:`str`
+        """
+        if not host:
+            return None
+        now = time.time()
+        cached = cls._addresses.get(host)
+        if cached is not None and now < cached[1]:
+            return cached[0]
+        result = []
+
+        def lookup():
+            try:
+                result.append(socket.gethostbyname(host))
+            except Exception:
+                pass
+
+        # no blocking of a tango command by a slow name service
+        thread = threading.Thread(target=lookup, daemon=True)
+        thread.start()
+        thread.join(cls.ADDRESS_TIMEOUT)
+        if result:
+            address, delay = result[0], cls.ADDRESS_CACHE_TIME
+        else:
+            address = cached[0] if cached is not None else None
+            delay = cls.DBHOSTS_RETRY_TIME
+        cls._addresses[host] = (address, now + delay)
+        return address
+
+    @classmethod
+    def sameTangoHost(cls, host, port, defaults):
+        """ checks if a tango host is one of the default tango hosts: the
+        same host name, or the same address, e.g. of an alias in TANGO_HOST
+
+        :param host: host name
+        :type host: :obj:`str`
+        :param port: port
+        :type port: :obj:`str`
+        :param defaults: default tango hosts of :meth:`defaultHosts`
+        :type defaults: :obj:`list` < (:obj:`str`, :obj:`str`) >
+        :returns: if a default tango host
+        :rtype: :obj:`bool`
+        """
+        hosts = [dhost for dhost, dport in defaults if dport == port]
+        if any(cls.sameHost(host, dhost) for dhost in hosts):
+            return True
+        if not hosts:
+            return False
+        return any(cls.sameAddress(host, dhost) for dhost in hosts)
+
+    @classmethod
+    def isLocalHost(cls, host):
+        """ checks if a name is of the local host, e.g. localhost in
+        TANGO_HOST, whose address differs from the one of the host name
+
+        :param host: host name
+        :type host: :obj:`str`
+        :returns: if the local host
+        :rtype: :obj:`bool`
+        """
+        host = (host or "").lower()
+        if host.split(".")[0] == "localhost" or host.startswith("127."):
+            return True
+        try:
+            if cls.sameHost(host, socket.gethostname().lower()):
+                return True
+        except Exception:
+            pass
+        return (cls.hostAddress(host) or "").startswith("127.")
+
+    @classmethod
+    def sameAddress(cls, host1, host2):
+        """ checks if two host names are of the same address, e.g. aliases,
+        or both of the local host
+
+        :param host1: host name
+        :type host1: :obj:`str`
+        :param host2: host name
+        :type host2: :obj:`str`
+        :returns: if the same host
+        :rtype: :obj:`bool`
+        """
+        if cls.isLocalHost(host1) and cls.isLocalHost(host2):
+            return True
+        address = cls.hostAddress(host1)
+        return address is not None and cls.hostAddress(host2) == address
+
+    @classmethod
+    def lookupsFailed(cls):
+        """ checks if the last lookup of an address or of the tango database
+        host failed, i.e. it is repeated after :data:`DBHOSTS_RETRY_TIME`
+
+        :returns: if a lookup failed
+        :rtype: :obj:`bool`
+        """
+        return any(item[0] is None for item in cls._addresses.values()) or \
+            bool(cls._dbHosts and not cls._dbHosts[0])
+
+    #: (:obj:`list`) default tango hosts of the tango database without
+    #:    TANGO_HOST and the time of their lookup
+    _dbHosts = []
+
+    #: (:obj:`float`) time in seconds after which a failed lookup of the
+    #:    tango database hosts is tried again
+    DBHOSTS_RETRY_TIME = 60.0
+
+    @classmethod
+    def defaultHosts(cls, defaults=None):
+        """ provides the default tango hosts with ports as strings
+
+        :param defaults: default tango hosts ``[(host, port)]``,
+                         of TANGO_HOST for None
+        :type defaults: :obj:`list` < (:obj:`str`, `any`) >
+        :returns: default tango hosts ``[(host, port)]``
+        :rtype: :obj:`list` < (:obj:`str`, :obj:`str`) >
+        """
+        if defaults is None:
+            if os.environ.get("TANGO_HOST"):
+                defaults = defaultTangoHosts()
+            else:
+                # e.g. of /etc/tangorc: the tango database looked up once,
+                # after a failure again after DBHOSTS_RETRY_TIME
+                now = time.time()
+                if not cls._dbHosts or (
+                        not cls._dbHosts[0] and
+                        now - cls._dbHosts[1] >= cls.DBHOSTS_RETRY_TIME):
+                    cls._dbHosts[:] = [defaultTangoHosts(), now]
+                defaults = cls._dbHosts[0]
+        return [(str(host).lower(), str(port)) for host, port in defaults]
+
+    @classmethod
+    def splitSourcesMatch(cls, split1, split2, defaults):
+        """ checks whether two split tango sources are the same: in any
+        case, on the same tango host, or a source without host and one
+        on the default tango host
+
+        :param split1: tango source split by :meth:`splitSource`
+        :type split1: (:obj:`str`, :obj:`str`, :obj:`str`)
+        :param split2: tango source split by :meth:`splitSource`
+        :type split2: (:obj:`str`, :obj:`str`, :obj:`str`)
+        :param defaults: default tango hosts of :meth:`defaultHosts`
+        :type defaults: :obj:`list` < (:obj:`str`, :obj:`str`) >
+        :returns: if the same source
+        :rtype: :obj:`bool`
+        """
+        host1, port1, rest1 = split1
+        host2, port2, rest2 = split2
+        if not rest1 or rest1 != rest2:
+            return False
+        if host1 is None and host2 is None:
+            return True
+        if host1 is None or host2 is None:
+            # a source without host is of the default tango host
+            host, port = (host2, port2) if host1 is None else (host1, port1)
+            return cls.sameTangoHost(host, port, defaults)
+        if port1 != port2:
+            return False
+        if cls.sameHost(host1, host2):
+            return True
+        # e.g. an alias of the host
+        return cls.sameAddress(host1, host2)
+
+    @classmethod
+    def sourceMatch(cls, source1, source2, defaults=None):
+        """ checks whether two tango sources are the same: in any case, with
+        or without 'tango://', on the same tango host, or a source without
+        host and one on the default tango host
+
+        :param source1: tango source
+        :type source1: :obj:`str`
+        :param source2: tango source
+        :type source2: :obj:`str`
+        :param defaults: default tango hosts ``[(host, port)]``,
+                         of TANGO_HOST for None
+        :type defaults: :obj:`list` < (:obj:`str`, `any`) >
+        :returns: if the same source
+        :rtype: :obj:`bool`
+        """
+        if not source1 or not source2:
+            return False
+        split1 = cls.splitSource(source1)
+        split2 = cls.splitSource(source2)
+        if not split1[2] or split1[2] != split2[2]:
+            return False
+        if split1[0] is not None and split2[0] is not None:
+            defaults = []
+        else:
+            defaults = cls.defaultHosts(defaults)
+        return cls.splitSourcesMatch(split1, split2, defaults)
 
     @classmethod
     def getText(cls, node):

@@ -1574,7 +1574,8 @@ class Settings(object):
         if self.__profileManager.writeallmotorpositions:
             poolmotors = self.__profileManager.getPoolMotors()
             nexusconfig_device.extralinkdatasources = json.dumps(
-                [mt[0] for mt in poolmotors])
+                self.__profileManager.poolMotorDataSources(
+                    poolmotors, nexusconfig_device))
         else:
             nexusconfig_device.extralinkdatasources = "[]"
 
@@ -1621,7 +1622,8 @@ class Settings(object):
         if self.__profileManager.writeallmotorpositions:
             poolmotors = self.__profileManager.getPoolMotors()
             nexusconfig_device.extralinkdatasources = json.dumps(
-                [mt[0] for mt in poolmotors])
+                self.__profileManager.poolMotorDataSources(
+                    poolmotors, nexusconfig_device))
         else:
             nexusconfig_device.extralinkdatasources = "[]"
         if cps:
@@ -1752,7 +1754,15 @@ class Settings(object):
                         % datasources)
                 jdss = dict(zip(lst[::2], lst[1::2]))
         tangods = [[name, name, source] for name, source in jdss.items()]
-        jds = self.__profileManager.createDataSources(tangods)
+        # an existing datasource with the same record is used, but not one
+        # with the source only as its client
+        jds = self.__profileManager.createDataSources(
+            tangods, clients=False)
+        for name, source in jdss.items():
+            if jds.get(source) and jds[source] != name:
+                self._streams.warn(
+                    "CreateDataSources: %s is not created, the datasource "
+                    "%s has the source %s" % (name, jds[source], source))
         failed = sorted("%s: %s" % (name, source)
                         for name, source in jdss.items()
                         if not jds.get(source))

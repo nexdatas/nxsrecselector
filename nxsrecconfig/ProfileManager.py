@@ -21,6 +21,7 @@
 
 import json
 import logging
+import time
 
 from .Utils import TangoUtils, PoolUtils, Utils, DEFAULT_UNITS
 from .Describer import Describer
@@ -134,6 +135,20 @@ class ProfileManager(object):
         #: (:obj:`bool`) add dynamic components for all pool motor positions
         self.writeallmotorpositions = writeallmotorpositions
 
+        #: (:obj:`list` <:obj:`str`>) datasources created by the last
+        #:    createDataSources call
+        self.__createdDataSources = []
+
+        #: (:obj:`tuple`) cache key, i.e. the configuration server with its
+        #:    revision, the snapshot and the pool motors, and the datasources
+        #:    of the pool motors with the time of the next lookup or None
+        self.__poolMotorCache = None
+
+        #: (:obj:`dict` <:obj:`str`, :obj:`dict`>) descriptions of the
+        #:    datasources of the last createDataSources or knownDataSources
+        #:    call
+        self.__lastDescriptions = {}
+
         #: (:obj:`bool`) apply checks for preselected components
         self.checkdescription = checkdescription
 
@@ -200,6 +215,131 @@ class ProfileManager(object):
         except ValueError:
             pass
         return mntgrps
+
+    def poolMotorDataSources(self, motors, configserver=None):
+        """ provides the datasource names of pool motors, e.g. existing
+        datasources with the motors as their clients; the motor names if
+        the datasources cannot be read
+
+        :param motors: pool motors ``[(name, name, source)]``
+        :type motors: :obj:`list` < [:obj:`str`, :obj:`str`, :obj:`str`] >
+        :param configserver: configuration server, opened for None
+        :type configserver: :class:`tango.DeviceProxy` \
+             or :class:`nxsconfigserver.XMLConfigurator.XMLConfigurator`
+        :returns: datasource names
+        :rtype: :obj:`list` <:obj:`str`>
+        """
+        if not motors:
+            return []
+        try:
+            if configserver is not None:
+                self.__configServer = configserver
+            else:
+                self.__updateConfigServer()
+            jds = self.__knownPoolMotors(motors)
+        except Exception as e:
+            # no reason to stop the creation of the configuration
+            logger.warning(
+                "ProfileManager::poolMotorDataSources() - the datasources "
+                "of the pool motors cannot be found: %s" % str(e))
+            jds = {}
+        return [jds.get((mt[0], mt[2])) or mt[0] for mt in motors]
+
+    def __sourceName(self, ds, jds):
+        """ provides the datasource name of a source: the datasource with
+        the name of the channel if it has this source, e.g. not its copy or
+        another datasource with the same record, otherwise the found one
+
+        :param ds: tango datasource with the name, label and source
+        :type ds: [:obj:`str`, :obj:`str`, :obj:`str`]
+        :param jds: datasources of the sources
+        :type jds: :obj:`dict` <:obj:`str`, :obj:`str`>
+        :returns: datasource name
+        :rtype: :obj:`str`
+        """
+        js = self.__lastDescriptions.get(ds[0]) or {}
+        if js.get("dstype") == "TANGO" and any(
+                Utils.sourceMatch(ds[2], source) for source in
+                [js.get("record")] + (js.get("clients") or [])):
+            return ds[0]
+        return jds.get(ds[2]) or ds[0]
+
+    def __knownPoolMotors(self, motors):
+        """ provides the existing datasources of pool motors, cached until
+        the configuration server, its revision, the snapshot or the pool
+        motors change
+
+        :param motors: pool motors ``[(name, name, source)]``
+        :type motors: :obj:`list` < [:obj:`str`, :obj:`str`, :obj:`str`] >
+        :returns: datasource names of the motor names and sources
+        :rtype: :obj:`dict` < (:obj:`str`, :obj:`str`), :obj:`str`>
+        """
+        try:
+            tangods, _ = self.__preselectionSources(motors)
+        except Exception as e:
+            # e.g. the macro server is not available
+            logger.warning(
+                "ProfileManager::poolMotorDataSources() - %s" % str(e))
+            tangods = []
+        known = set(mt[2] for mt in tangods)
+        tangods.extend(mt for mt in motors if mt[2] not in known)
+
+        revision = self.__configRevision()
+        key = (Utils.tostr(self.__selector["ConfigDevice"]), revision,
+               json.dumps([list(ds) for ds in tangods]))
+        cache = self.__poolMotorCache
+        if revision is None or not cache or cache[0] != key or \
+                (cache[2] is not None and time.time() >= cache[2]):
+            jds = self.knownDataSources(tangods)
+            # found again after failed lookups or descriptions
+            failed = Utils.lookupsFailed() or any(
+                not js.get("dstype")
+                for js in self.__lastDescriptions.values())
+            cache = (key, dict(((mt[0], mt[2]), self.__sourceName(mt, jds))
+                               for mt in motors),
+                     time.time() + Utils.DBHOSTS_RETRY_TIME
+                     if failed else None)
+            self.__poolMotorCache = cache
+        return cache[1]
+
+    def __configRevision(self):
+        """ provides the revision of the configuration server, which
+        changes with each stored or deleted datasource
+
+        :returns: revision or None if it is not known
+        :rtype: :obj:`str`
+        """
+        try:
+            version = Utils.tostr(self.__configServer.version).split(".")
+        except Exception:
+            return None
+        # e.g. 2.28.0.XCS.1234
+        return version[-1] \
+            if len(version) > 4 and version[-1].isdigit() else None
+
+    def __preselectionSources(self, motors=None):
+        """ provides the sources of the preselection: the snapshot and the
+        pool motors
+
+        :param motors: pool motors, of the pool for None
+        :type motors: :obj:`list` < [:obj:`str`, :obj:`str`, :obj:`str`] >
+        :returns: tango datasources ``[(name, name, source)]`` and the
+                  pool motors
+        :rtype: (:obj:`list` <:obj:`list`>, :obj:`list` <:obj:`list`>)
+        """
+        if not self.__macroServerName:
+            self.__updateMacroServer()
+        tangods = []
+        if self.__syncsnapshot:
+            snapshot = self.__backend.getEnv(
+                'PreScanSnapshot', self.__macroServerName)
+            tangods = [[ds[1], ds[1], ds[0]] for ds in snapshot]
+        poolmotors = []
+        if self.__writepoolmotorpositions or self.writeallmotorpositions:
+            poolmotors = list(motors) if motors is not None \
+                else (self.getPoolMotors() or [])
+            tangods.extend(poolmotors)
+        return tangods, poolmotors
 
     def getPoolMotors(self):
         """ available mntgrps
@@ -638,23 +778,39 @@ class ProfileManager(object):
         """
         if not self.__macroServerName:
             self.__updateMacroServer()
-        snapshot = []
-        tangods = []
         snpds = {}
-        if self.__syncsnapshot:
-            snapshot = self.__backend.getEnv(
-                'PreScanSnapshot', self.__macroServerName)
-            tangods = [[ds[1], ds[1], ds[0]] for ds in snapshot]
-        poolds = []
-        if self.__writepoolmotorpositions or self.writeallmotorpositions:
-            poolmotors = self.getPoolMotors()
-            if poolmotors:
-                tangods.extend(poolmotors)
-            # names of the pool motors
-            poolds = [mt[0] for mt in poolmotors]
-        snpds = dict([(ds[0], False) for ds in tangods])
+        tangods, poolmotors = self.__preselectionSources()
         mydsg = {}
-        self.createDataSources(tangods, mydsg)
+        jds = self.createDataSources(tangods, mydsg)
+
+        # the names of the datasources of the sources, e.g. an existing
+        # datasource with the source as its client, not the channel names
+        def dsname(ds):
+            return self.__sourceName(ds, jds)
+
+        # an existing preselection is reset only for the datasources of the
+        # channel names or created here, not for other found datasources,
+        # e.g. of the user
+        names = dict((ds[0], ds[2]) for ds in tangods)
+        own = set(names) | set(self.__createdDataSources)
+        descriptions = self.__lastDescriptions
+
+        def isown(ds):
+            # also the <name>_<N> copies of earlier preselections, i.e.
+            # TANGO datasources with the record of the channel source as
+            # NXSRecSelector creates them, not other ones of the user
+            if ds in own:
+                return True
+            head, sep, tail = ds.rpartition("_")
+            if not sep or not tail.isdigit() or head not in names:
+                return False
+            js = descriptions.get(ds) or {}
+            return js.get("dstype") == "TANGO" and \
+                not js.get("clients") and \
+                Utils.sourceMatch(names[head], js.get("record"))
+        # datasources of the pool motors
+        poolds = [dsname(mt) for mt in poolmotors]
+        snpds = dict([(dsname(ds), False) for ds in tangods])
         jpcps = json.loads(self.__selector["ComponentPreselection"])
         jpdss = json.loads(self.__selector["DataSourcePreselection"])
         predss = set(json.loads(self.__selector["PreselectingDataSources"]))
@@ -688,7 +844,7 @@ class ProfileManager(object):
                             if ds not in poolds:
                                 snpds[ds] = True
         for ds, val in snpds.items():
-            if val is not True:
+            if val is not True and (ds not in jpdss or isown(ds)):
                 jpdss[ds] = None
         pcps = json.dumps(jpcps)
         pdss = json.dumps(jpdss)
@@ -1021,6 +1177,9 @@ class ProfileManager(object):
         plot_type = {}
         normalization = {}
         output = {}
+        # the selected datasources of the profile, preferred for the
+        # channels, before they are cleared
+        selected = [ds for ds, sel in dsg.items() if sel]
         self.__clearChannels(dsg, hel, compdatasources)
 
         # fill in dsg, timers hel
@@ -1035,7 +1194,7 @@ class ProfileManager(object):
             self.__readTangoChannels(
                 conf, tangods, dsg, hel, synchronizer, synchronization,
                 nexus_path=nexus_path, data_units=data_units,
-                plot_type=plot_type)
+                plot_type=plot_type, selected=selected)
             otimers = self.__reorderTimers(conf, timers, dsg, hel, avtimers)
             ochs = self.__reorderChannels(idch)
 
@@ -1335,7 +1494,7 @@ class ProfileManager(object):
     def __readTangoChannels(self, conf, tangods, dsg, hel, synchronizer,
                             synchronization, idch=None,
                             nexus_path=None, data_units=None,
-                            plot_type=None):
+                            plot_type=None, selected=None):
         """ reads Tango channels from mntgrp configutation
 
         :param conf: mntgrp configuration
@@ -1361,7 +1520,11 @@ class ProfileManager(object):
         :type plot_type: :obj:`dict` <:obj:`int`, :obj:`int`>
         """
         if tangods and NXSTOOLS:
-            jds = self.createDataSources(tangods, dsg)
+            # the channels of the measurement group only with the same
+            # source, i.e. not by a client source, so that the measurement
+            # group keeps its sources
+            jds = self.createDataSources(tangods, dsg, clients=False,
+                                         selected=selected)
             for ctrlname, ctrl in conf["controllers"].items():
                 if 'units' in ctrl.keys() and \
                         '0' in ctrl['units'].keys():
@@ -1375,10 +1538,17 @@ class ProfileManager(object):
                            ch['_controller_name'] == '__tango__'):
                             if ch["source"] in jds.keys():
                                 name = jds[ch["source"]]
+                                if not name:
+                                    logger.warning(
+                                        "ProfileManager: no datasource of "
+                                        "the channel %s: the source %s is "
+                                        "not a tango attribute" % (
+                                            ch.get("name"), ch["source"]))
+                                    continue
                                 dsg[name] = True
                                 if not bool(ch['plot_type']):
                                     hel.add(name)
-                                elif ch['name'] in hel:
+                                elif name in hel:
                                     hel.remove(name)
                                 if idch is not None and 'index' in ch:
                                     idch[int(ch["index"])] = ch['name']
@@ -1692,83 +1862,149 @@ class ProfileManager(object):
         :param extangods: tango datasources list
                         with elements
                         (ds name, input source,
-                         source without 'tango://',
-                         sources with host)
+                         source without 'tango://')
         :type extangods: :obj:`list` < [:obj:`str` , :obj:`str` , \
-               :obj:`str` ,:obj:`str` ,:obj:`str` ] >
+               :obj:`str` ] >
         """
         for name, _, initsource in tangods:
             source = initsource if initsource[:8] != 'tango://' \
                 else initsource[8:]
-            msource = None
-            spsource = source.split("/")
-            if len(spsource) > 3 and ":" in spsource[0]:
-                host, port = spsource[0].split(":")
-                mhost = host.split(".")[0]
-                msource = "/".join(spsource[1:])
-                if mhost != host:
-                    msource = "%s:%s/%s" % (mhost, port, msource)
-                device = "/".join(spsource[1:-1])
-                attribute = spsource[-1]
-                exsource[source] = [host, port, device, attribute]
-            elif len(spsource) in [2, 4] and ":" not in spsource[0] \
-                    and all(spsource):
-                # sources of the default tango host,
-                # i.e. domain/family/member/attribute or alias/attribute
+            src = source[8:] if source.lower().startswith("tango://") \
+                else source
+            first, sep, rest = src.partition("/")
+            host, port = None, None
+            if sep and ":" in first and "/" in rest:
+                # the host as in Utils.splitSource, without lower case
+                host, port = first.split(":", 1)
+                src = rest
+            spsource = src.split("/")
+            if len(spsource) in [2, 4] and all(spsource) and \
+                    ":" not in spsource[0] and (host is None or host):
+                # domain/family/member/attribute or alias/attribute
                 device = "/".join(spsource[:-1])
                 attribute = spsource[-1]
-                exsource[source] = [None, None, device, attribute]
-            extangods.append(
-                [name, initsource, source, msource])
+                exsource[source] = [host, port or ("10000" if host else None),
+                                    device, attribute]
+            extangods.append([name, initsource, source])
 
     @classmethod
-    def __addKnownSources(cls, extangods, sds, existing=None):
+    def __addKnownSources(cls, extangods, sds, existing=None,
+                          defaults=None, clients=True):
         """ adds known sources
+
+        Each channel gets the datasource of the first group with a match:
+        the selected datasources with the device record, the selected
+        TANGO datasources with a client source, the other ones with the
+        record, the other ones with a client source.  In a group the last
+        datasource is taken.  Without the client sources, i.e. for the
+        channels of the measurement group, each datasource is taken for
+        one channel only; with them, i.e. for the snapshot and the pool
+        motors, sources of the same datasource share it.  The records of
+        TANGO datasources are compared in any case, with the short or the
+        full host name; the records of the other datasources, e.g. CLIENT
+        ones, are compared as they are, with the full and the short host
+        name of the channel.
 
         :param extangods: tango datasources list
                         with elements
                         (ds name, input source,
-                         source without 'tango://',
-                         sources with host)
+                         source without 'tango://')
         :type extangods: :obj:`list` < [:obj:`str` , :obj:`str` , \
-               :obj:`str` ,:obj:`str` ,:obj:`str` ] >
+               :obj:`str` ] >
         :param sds: list of json datasource descriptions
         :type sds: :obj:`list` <:obj:`str`>
-        :param existing: list of existing datasources
+        :param existing: selected datasources
         :type existing: :obj:`list` <:obj:`str`>
+        :param defaults: default tango hosts ``[(host, port)]`` or
+                         a function providing them, of TANGO_HOST for None;
+                         looked up only for a source without host
+        :type defaults: :obj:`list` < (:obj:`str`, `any`) > or `callable`
+        :param clients: datasources found also by their client sources and
+                        shared by their sources
+        :type clients: :obj:`bool`
         :returns: dictionary with known sources
         :rtype: :obj:`dict` <:obj:`str`, :obj:`str`>
         """
         jds = {}
-        found = set()
-        if not existing:
-            existing = []
-        for ds in sds:
+        if not extangods:
+            return jds
+        existing = set(existing or [])
+        # the records and client sources of TANGO datasources, split once
+        # and indexed by their source without host
+        candidates = {}
+        # the records of other datasources, as they are
+        records = {}
+        for index, ds in enumerate(sds):
             js = json.loads(ds)
-            if js["dsname"] in existing:
-                for _, initsource, source, msource in extangods:
-                    if source == js["record"]:
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["record"]))
-                        break
-                    elif msource == js["record"]:
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["record"]))
-                        break
-        for ds in sds:
-            js = json.loads(ds)
-            if js["dsname"] not in existing and \
-                    js["record"] not in found:
-                for _, initsource, source, msource in extangods:
-                    if source == js["record"]:
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["dsname"]))
-                        break
-                    elif msource == js["record"]:
-                        jds[initsource] = js["dsname"]
-                        found.add(Utils.tostr(js["dsname"]))
-                        break
+            name = js["dsname"]
+            selected = name in existing
+            record = js.get("record")
+            if js.get("dstype") != "TANGO":
+                if record:
+                    records.setdefault(record, []).append(
+                        (0 if selected else 2, index, None, name))
+                continue
+            sources = [(record, 0 if selected else 2)]
+            if clients:
+                sources.extend((cl, 1 if selected else 3)
+                               for cl in (js.get("clients") or []))
+            for source, group in sources:
+                if not source:
+                    continue
+                split = Utils.splitSource(source)
+                candidates.setdefault(split[2], []).append(
+                    (group, index, split, name))
+        hosts = []
+
+        def defaulthosts():
+            if not hosts:
+                hosts.append(Utils.defaultHosts(
+                    defaults() if callable(defaults) else defaults))
+            return hosts[0]
+
+        # all matches, assigned in the order of the groups over all
+        # channels, e.g. record matches before client matches, in a group
+        # the last datasource
+        matches = []
+        seen = set()
+        for order, (_, initsource, source) in enumerate(extangods):
+            if initsource in seen:
+                continue
+            seen.add(initsource)
+            split = Utils.splitSource(source)
+            others = records.get(source, []) + \
+                records.get(cls.__shortSource(source), [])
+            for group, index, dsplit, name in \
+                    candidates.get(split[2], []) + others:
+                if dsplit is not None:
+                    dhosts = defaulthosts() \
+                        if (split[0] is None) != (dsplit[0] is None) else []
+                    if not Utils.splitSourcesMatch(split, dsplit, dhosts):
+                        continue
+                matches.append((group, -index, order, initsource, name))
+        used = set()
+        for _, _, _, initsource, name in sorted(matches):
+            if initsource not in jds and (clients or name not in used):
+                jds[initsource] = name
+                used.add(name)
         return jds
+
+    @classmethod
+    def __shortSource(cls, source):
+        """ provides the source with the short host name, or without the
+        host if its name is already short
+
+        :param source: source without 'tango://'
+        :type source: :obj:`str`
+        :returns: short source or None for a source without host
+        :rtype: :obj:`str`
+        """
+        first, _, rest = source.partition("/")
+        if ":" not in first or rest.count("/") < 2:
+            return None
+        host, port = first.split(":", 1)
+        short = host.split(".")[0]
+        return rest if short == host else "%s:%s/%s" % (short, port, rest)
 
     @classmethod
     def __createXMLSource(cls, name, source, exsource):
@@ -1793,16 +2029,16 @@ class ProfileManager(object):
             group='__CLIENT__')
         return df.prettyPrint()
 
-    def __createUnknownSources(self, extangods, exsource, ads, jds):
+    def __createUnknownSources(self, extangods, exsource, ads, jds,
+                               shared=False):
         """ creates datasource XMLs for unknown datasources
 
         :param extangods: tango datasources list
                         with elements
                         (ds name, input source,
-                         source without 'tango://',
-                         sources with host)
+                         source without 'tango://')
         :type extangods: :obj:`list` < [:obj:`str` , :obj:`str` , \
-               :obj:`str` ,:obj:`str` ,:obj:`str` ] >
+               :obj:`str` ] >
         :param exsource: dictioanry of source attributes \
          with value (host, port, device, attribute)
         :type exsource: :obj:`dict` <:obj:`str` , \
@@ -1811,10 +2047,22 @@ class ProfileManager(object):
         :type ads: :obj:`list` <:obj:`str`>
         :param jds: dictionary with of source alias names
         :type jds: :obj:`dict` <:obj:`str` ,  :obj:`str` >
+        :param shared: one datasource for the same sources, e.g. with the
+                       short and the full host name
+        :type shared: :obj:`bool`
+        :returns: names of the created datasources
+        :rtype: :obj:`list` <:obj:`str`>
         """
-        for name, initsource, source, _ in extangods:
+        created = []
+        sources = []
+        for name, initsource, source in extangods:
             if initsource not in jds:
-                jds[initsource] = None
+                jds[initsource] = next(
+                    (cname for cname, csource in sources
+                     if Utils.sourceMatch(source, csource)), None) \
+                    if shared else None
+                if jds[initsource]:
+                    continue
                 i = 0
                 nname = name
                 while nname in ads:
@@ -1827,8 +2075,13 @@ class ProfileManager(object):
                     TangoUtils.command(self.__configServer, "storeDataSource",
                                        Utils.tostr(name))
                     jds[initsource] = name
+                    ads.append(name)
+                    created.append(name)
+                    sources.append((name, source))
+        return created
 
-    def createDataSources(self, tangods, dsg=None):
+    def createDataSources(self, tangods, dsg=None, clients=True,
+                          selected=None):
         """adds known and creates unknown datasources
 
         :param tangods: tango datasources list
@@ -1836,22 +2089,63 @@ class ProfileManager(object):
         :type tangods: :obj:`list` < [:obj:`str` , :obj:`str` , :obj:`str` ] >
         :param dsg: datasource selection dictionary
         :type dsg: :obj:`dict` <:obj:`str`, :obj:`bool` or `None`>
+        :param clients: datasources found also by their client sources and
+                        shared by their sources
+        :type clients: :obj:`bool`
+        :param selected: preferred datasources, the selected ones of dsg
+                         for None
+        :type selected: :obj:`list` <:obj:`str`>
         :returns: dictionary with of source alias names
         :rtype:  :obj:`dict` <:obj:`str` ,  :obj:`str` >
         """
         extangods = []
         exsource = {}
         dsg = dsg or {}
+        if selected is None:
+            # the selected datasources, not the deselected ones of dsg
+            selected = [ds for ds, sel in dsg.items() if sel]
 
         ads = TangoUtils.command(self.__configServer, "availableDataSources")
-        if not ads:
-            ads = []
+        ads = list(ads) if ads else []
         describer = Describer(self.__configServer)
         sds = describer.dataSources(ads)
+        self.__setDescriptions(sds)
         self.__findSources(tangods, extangods, exsource)
-        jds = self.__addKnownSources(extangods, sds, list(dsg.keys()))
-        self.__createUnknownSources(extangods, exsource, ads, jds)
+        jds = self.__addKnownSources(
+            extangods, sds, selected, None, clients)
+        self.__createdDataSources = self.__createUnknownSources(
+            extangods, exsource, ads, jds, clients)
         return jds
+
+    def __setDescriptions(self, sds):
+        """ keeps the descriptions of the datasources
+
+        :param sds: list of json datasource descriptions
+        :type sds: :obj:`list` <:obj:`str`>
+        """
+        self.__lastDescriptions = {}
+        for ds in sds:
+            js = json.loads(ds)
+            self.__lastDescriptions[js["dsname"]] = js
+
+    def knownDataSources(self, tangods):
+        """ finds the existing datasources of sources without creating
+        new ones
+
+        :param tangods: tango datasources list
+                        with elements (name, label, source)
+        :type tangods: :obj:`list` < [:obj:`str` , :obj:`str` , :obj:`str` ] >
+        :returns: dictionary with of source alias names
+        :rtype:  :obj:`dict` <:obj:`str` ,  :obj:`str` >
+        """
+        extangods = []
+        exsource = {}
+        ads = TangoUtils.command(self.__configServer, "availableDataSources")
+        ads = list(ads) if ads else []
+        sds = Describer(self.__configServer).dataSources(ads)
+        self.__setDescriptions(sds)
+        self.__findSources(tangods, extangods, exsource)
+        return self.__addKnownSources(extangods, sds, [], None)
 
     def __addDevice(self, device, dontdisplay, cnf,
                     timer, index, fullnames=None, sources=None,

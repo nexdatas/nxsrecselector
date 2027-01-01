@@ -73,6 +73,7 @@ import BlissBackend_test
 import SettingsModes_test
 import NXSRecSelectorModes_test
 import CacheConfiguration_test
+import ClientSource_test
 
 # list of available databases
 DB_AVAILABLE = []
@@ -175,6 +176,8 @@ def main():
     basicsuite.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(
             CacheConfiguration_test))
+    basicsuite.addTests(
+        unittest.defaultTestLoader.loadTestsFromModule(ClientSource_test))
 
     profilesuite.addTests(
         unittest.defaultTestLoader.loadTestsFromModule(ProfileManager_test))
